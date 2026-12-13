@@ -1,24 +1,58 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pager with context %}
-{% block title %}{{ t('nav_users') }}{% endblock %}
+{% block title %}{{ t("nav_users") }}{% endblock %}
 {% block content %}
-<div class="pagehead"><div><h1>{{ t('nav_users') }}</h1><div class="muted">{{ t('users_hint') }}</div></div><a class="btn primary" href="{{ url_for('admin.user_new') }}">+ {{ t('add_user') }}</a></div>
-<form class="filters" method="get">
-  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ args.get('s','') }}" placeholder="{{ t('search_user') }}"></div>
-  <div><label>{{ t('role') }}</label><select name="role"><option value="">{{ t('all') }}</option>{% for r in ('claims_officer','finance','clinic_admin','system_admin') %}<option value="{{ r }}" {{ 'selected' if args.get('role') == r }}>{{ t('role_' ~ r) }}</option>{% endfor %}</select></div>
-  <div><label>{{ t('status') }}</label><select name="status"><option value="">{{ t('all') }}</option>{% for k in ('active','inactive','locked') %}<option value="{{ k }}" {{ 'selected' if args.get('status') == k }}>{{ t(k) }}</option>{% endfor %}</select></div>
-  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('admin.users') }}">{{ t('reset') }}</a>
-</form>
-<div class="tablewrap"><table>
-  <thead><tr><th>{{ t('username') }}</th><th>{{ t('email') }}</th><th>{{ t('role') }}</th><th>{{ t('clinic') }}</th><th>{{ t('status') }}</th><th>{{ t('actions') }}</th></tr></thead>
-  <tbody>{% for u in rows %}<tr>
-    <td><strong>{{ u.username }}</strong>{% if u.id == g.user.id %} <span class="muted">({{ t('you') }})</span>{% endif %}</td><td>{{ u.email }}</td><td>{{ t('role_' ~ u.role) }}</td><td>{{ (u.clinic_code ~ ' · ' ~ u.clinic_name) if u.clinic_name else '—' }}</td>
-    <td>{% if not u.is_active %}<span class="pill inactive">{{ t('inactive') }}</span>{% elif u.locked_until and u.locked_until > now %}<span class="pill Reject">{{ t('locked') }}</span>{% else %}<span class="pill active">{{ t('active') }}</span>{% endif %}</td>
-    <td class="nowrap"><a class="btn sm" href="{{ url_for('admin.user_edit', uid=u.id) }}">{{ t('edit') }}</a>
-      {% if u.id != g.user.id %}
-      <form method="post" action="{{ url_for('admin.user_toggle', uid=u.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}"><button class="btn sm {{ 'danger' if u.is_active }}">{{ t('switch_off') if u.is_active else t('switch_on') }}</button></form>
-      <form method="post" action="{{ url_for('admin.user_reset', uid=u.id) }}" style="display:inline" data-confirm="{{ t('reset_confirm') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm">{{ t('reset_password') }}</button></form>
-      {% endif %}</td>
-  </tr>{% else %}<tr><td colspan="6" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
-{{ pager(pg, 'admin.users', args) }}
+  <div class="pagehead">
+    <div>
+      <h1>{{ t("nav_users") }}</h1>
+      <div class="muted">{{ t("users_hint") }}</div>
+    </div>
+    <a class="btn primary" href="{{ url_for('admin.user_new') }}">+ {{ t("add_user") }}</a>
+  </div>
+  <form class="filters" method="get">
+    <div class="grow">
+      <label>{{ t("search") }}</label><input name="s"
+                                             value="{{ args.get('s', '') }}"
+                                             placeholder="{{ t('search_user') }}">
+    </div>
+    <div><label>{{ t("role") }}</label><select name="role"><option value="">{{ t("all") }}</option>{% for r in ('claims_officer','finance','clinic_admin','system_admin') %}<option value="{{ r }}" {{ 'selected' if args.get("role") == r }}>{{ t('role_' ~ r) }}</option>{% endfor %}</select></div>
+    <div><label>{{ t("status") }}</label><select name="status"><option value="">{{ t("all") }}</option>{% for k in ('active','inactive','locked') %}<option value="{{ k }}" {{ 'selected' if args.get("status") == k }}>{{ t(k) }}</option>{% endfor %}</select></div>
+    <button class="btn primary">{{ t("filter") }}</button><a class="btn"
+                                                             href="{{ url_for('admin.users') }}">{{ t("reset") }}</a>
+  </form>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t("username") }}</th>
+          <th>{{ t("email") }}</th>
+          <th>{{ t("role") }}</th>
+          <th>{{ t("clinic") }}</th>
+          <th>{{ t("status") }}</th>
+          <th>{{ t("actions") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in rows %}
+          <tr>
+            <td><strong>{{ u.username }}</strong>{% if u.id == g.user.id %} <span class="muted">({{ t("you") }})</span>{% endif %}</td><td>{{ u.email }}</td><td>{{ t('role_' ~ u.role) }}</td><td>{{ (u.clinic_code ~ ' · ' ~ u.clinic_name) if u.clinic_name else '—' }}</td>
+            <td>{% if not u.is_active %}<span class="pill inactive">{{ t("inactive") }}</span>{% elif u.locked_until and u.locked_until > now %}<span class="pill Reject">{{ t("locked") }}</span>{% else %}<span class="pill active">{{ t("active") }}</span>{% endif %}</td>
+            <td class="nowrap">
+              <a class="btn sm" href="{{ url_for('admin.user_edit', uid=u.id) }}">{{ t("edit") }}</a>
+              {% if u.id != g.user.id %}
+                <form method="post" action="{{ url_for('admin.user_toggle', uid=u.id) }}" style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}"><button class="btn sm {{ 'danger' if u.is_active }}">{{ t("switch_off") if u.is_active else t('switch_on') }}</button>
+                </form>
+                <form method="post"
+                      action="{{ url_for('admin.user_reset', uid=u.id) }}"
+                      style="display:inline"
+                      data-confirm="{{ t('reset_confirm') }}">
+                  <input type="hidden"
+                         name="csrf_token"
+                         value="{{ csrf_token() }}"><button class="btn sm">{{ t("reset_password") }}</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>{% else %}<tr><td colspan="6" class="empty">{{ t("none") }}</td></tr>{% endfor %}</tbody></table></div>
+        {{ pager(pg, 'admin.users', args) }}
 {% endblock %}

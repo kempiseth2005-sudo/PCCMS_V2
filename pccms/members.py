@@ -5,6 +5,7 @@ available, write a class with the same methods (search_insureds, get_insured, be
 policies_of_beneficiary, get_policy, covers, register_claim, registration_by_notice) and select it with
 PCCMS_MEMBER_SOURCE. No page, form or rule has to change.
 """
+
 import os
 
 from . import maindb

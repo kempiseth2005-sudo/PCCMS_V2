@@ -1,36 +1,65 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field with context %}
-{% block title %}{{ t('edit_clinic') if edit else t('add_clinic') }}{% endblock %}
+{% block title %}{{ t("edit_clinic") if edit else t('add_clinic') }}{% endblock %}
 {% block content %}
-<div class="pagehead"><div><h1>{{ t('edit_clinic') if edit else t('add_clinic') }}</h1>{% if edit %}<div class="muted">{{ t('clinic_id') }}: <strong>{{ f.clinic_code }}</strong></div>{% endif %}</div></div>
-<form method="post" novalidate>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <section class="form-sec"><h3>{{ t('sec_profile') }}</h3><div class="body">
-    <div class="full">{{ field('clinic_name','clinic_name',f,errs) }}</div>
-    {{ field('license_no','license',f,errs) }}{{ field('tin','tin',f,errs) }}
-    {{ field('address','address',f,errs) }}{{ field('city_province','city',f,errs) }}
-  </div></section>
-  <section class="form-sec"><h3>{{ t('sec_contact') }}</h3><div class="body">
-    {{ field('contact_name','contact_name',f,errs) }}{{ field('contact_position','position',f,errs) }}
-    {{ field('contact_phone','phone',f,errs,type='tel') }}
-  </div></section>
-  <section class="form-sec"><h3>{{ t('sec_finance') }}</h3><div class="body">
-    {{ field('bank_name','bank_name',f,errs) }}{{ field('bank_account_name','bank_holder',f,errs) }}
-    {{ field('bank_account_number','bank_number',f,errs) }}
-  </div></section>
-  {% if not edit %}
-  <section class="form-sec"><h3>{{ t('sec_access') }}</h3><div class="body">
-    {{ field('username','primary_username',f,errs,attrs='autocomplete="off" pattern="[A-Za-z0-9._-]{3,32}"') }}
-    {{ field('email','email',f,errs,type='email') }}
-    <div class="field"><label>{{ t('pw_mode') }}</label>
-      <label class="check"><input type="radio" name="pw_mode" value="manual" {{ 'checked' if f.pw_mode != 'auto' }}> {{ t('pw_manual') }}</label>
-      <label class="check"><input type="radio" name="pw_mode" value="auto" {{ 'checked' if f.pw_mode == 'auto' }}> {{ t('pw_auto') }}</label></div>
-    <div class="field {{ 'err' if errs.password }}"><label for="password">{{ t('pw_initial') }}</label><input id="password" name="password" type="text" autocomplete="off" value="" placeholder="••••••••" maxlength="128">{% if errs.password %}<div class="errmsg">{{ t(errs.password) }}</div>{% endif %}<div class="hint">{{ t('pw_weak') }}</div></div>
-    <div class="full"><label class="check"><input type="checkbox" name="force_change" value="1" checked> {{ t('force_change') }}</label>
-      <label class="check"><input type="checkbox" name="welcome" value="1" checked> {{ t('welcome_notify') }}</label></div>
-  </div></section>
-  {% endif %}
-  <a class="btn" href="{{ url_for('officer.clinics') }}">{{ t('cancel') }}</a>
-  <button class="btn primary">{{ t('save') if edit else t('confirm_activate') }}</button>
-</form>
+  <div class="pagehead"><div><h1>{{ t("edit_clinic") if edit else t('add_clinic') }}</h1>{% if edit %}<div class="muted">{{ t("clinic_id") }}: <strong>{{ f.clinic_code }}</strong></div>{% endif %}</div></div>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="form-sec">
+      <h3>{{ t("sec_profile") }}</h3>
+      <div class="body">
+        <div class="full">{{ field('clinic_name','clinic_name',f,errs) }}</div>
+        {{ field('license_no','license',f,errs) }}{{ field('tin','tin',f,errs) }}
+        {{ field('address','address',f,errs) }}{{ field('city_province','city',f,errs) }}
+      </div>
+    </section>
+    <section class="form-sec">
+      <h3>{{ t("sec_contact") }}</h3>
+      <div class="body">
+        {{ field('contact_name','contact_name',f,errs) }}{{ field('contact_position','position',f,errs) }}
+        {{ field('contact_phone','phone',f,errs,type='tel') }}
+      </div>
+    </section>
+    <section class="form-sec">
+      <h3>{{ t("sec_finance") }}</h3>
+      <div class="body">
+        {{ field('bank_name','bank_name',f,errs) }}{{ field('bank_account_name','bank_holder',f,errs) }}
+        {{ field('bank_account_number','bank_number',f,errs) }}
+      </div>
+    </section>
+    {% if not edit %}
+      <section class="form-sec">
+        <h3>{{ t("sec_access") }}</h3>
+        <div class="body">
+          {{ field('username','primary_username',f,errs,attrs='autocomplete="off" pattern="[A-Za-z0-9._-]{3,32}"') }}
+          {{ field('email','email',f,errs,type='email') }}
+          <div class="field">
+            <label>{{ t("pw_mode") }}</label>
+            <label class="check">
+              <input type="radio"
+                     name="pw_mode"
+                     value="manual"
+                     {{ 'checked' if f.pw_mode != 'auto' }}> {{ t("pw_manual") }}
+            </label>
+            <label class="check">
+              <input type="radio" name="pw_mode" value="auto" {{ 'checked' if f.pw_mode == 'auto' }}> {{ t("pw_auto") }}
+            </label>
+          </div>
+          <div class="field {{ 'err' if errs.password }}"><label for="password">{{ t("pw_initial") }}</label><input id="password" name="password" type="text" autocomplete="off" value="" placeholder="••••••••" maxlength="128">{% if errs.password %}<div class="errmsg">{{ t(errs.password) }}</div>{% endif %}<div class="hint">{{ t("pw_weak") }}</div></div>
+          <div class="full">
+            <label class="check">
+              <input type="checkbox" name="force_change" value="1" checked>
+              {{ t("force_change") }}
+            </label>
+            <label class="check">
+              <input type="checkbox" name="welcome" value="1" checked>
+              {{ t("welcome_notify") }}
+            </label>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+    <a class="btn" href="{{ url_for('officer.clinics') }}">{{ t("cancel") }}</a>
+    <button class="btn primary">{{ t("save") if edit else t('confirm_activate') }}</button>
+  </form>
 {% endblock %}

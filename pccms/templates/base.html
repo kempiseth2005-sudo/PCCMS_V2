@@ -1,78 +1,119 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="{{ 'km' if lang == 'km' else 'en' }}" data-theme="light">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}{{ t('app_short') }}{% endblock %} · PCCMS</title>
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-</head>
-<body>
-{% set officer = g.user and g.user.role == 'claims_officer' %}
-{% set sysadmin = g.user and g.user.role == 'system_admin' %}
-{% set finance = g.user and g.user.role == 'finance' %}
-<div class="app">
-  <header class="topbar">
-    <button type="button" class="hamburger" id="navtoggle" aria-label="{{ t('menu') }}" aria-expanded="true" aria-controls="sidebar"><i></i><i></i><i></i></button>
-    <a class="brand-top" href="/"><img src="{{ url_for('static', filename='img/logo-hands-white.png') }}" alt="People &amp; Partners"><span class="bt">People &amp; Partners<small>Insurance PLC · PCCMS</small></span></a>
-    <span class="spacer"></span>
-    <span class="muted">{{ t('language') }}</span>
-    <div class="seg"><a href="{{ url_for('common.set_lang', code='en', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'en' }}">English</a><a href="{{ url_for('common.set_lang', code='km', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'km' }}">ខ្មែរ</a></div>
-    <div class="seg"><button type="button" data-theme-btn="light">{{ t('light') }}</button><button type="button" data-theme-btn="dark">{{ t('dark') }}</button></div>
-    {% if g.user %}
-    {% if officer %}<a class="btn sm" href="{{ url_for('officer.notifications', unread=1) }}" title="{{ t('nav_notifications') }}" aria-label="{{ t('nav_notifications') }}">🔔{% if unread_count %} <span class="badge-count">{{ unread_count }}</span>{% endif %}</a>{% endif %}
-    {% if g.user and not officer and not sysadmin and not finance %}<a class="btn sm" href="{{ url_for('clinic.notifications') }}" title="{{ t('nav_notifications') }}" aria-label="{{ t('nav_notifications') }}">🔔{% if unread_count %} <span class="badge-count">{{ unread_count }}</span>{% endif %}</a>{% endif %}
-    <div class="menu">
-      <button class="userchip" data-menu aria-label="{{ t('profile') }}"><span class="av">{{ g.user.username[:1]|upper }}</span>{{ g.user.username }}</button>
-      <div class="menu-pop">
-        <div class="who"><strong>{{ g.user.username }}</strong><div class="muted">{{ g.user.clinic_name or (t('role_system_admin') if sysadmin else (t('role_finance') if finance else t('role_officer'))) }}</div></div>
-        <div class="menu-prefs">
-          <div class="seg"><a href="{{ url_for('common.set_lang', code='en', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'en' }}">English</a><a href="{{ url_for('common.set_lang', code='km', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'km' }}">ខ្មែរ</a></div>
-          <div class="seg"><button type="button" data-theme-btn="light">{{ t('light') }}</button><button type="button" data-theme-btn="dark">{{ t('dark') }}</button></div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{% block title %}{{ t("app_short") }}{% endblock %} · PCCMS</title>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body>
+    {% set officer = g.user and g.user.role == 'claims_officer' %}
+    {% set sysadmin = g.user and g.user.role == 'system_admin' %}
+    {% set finance = g.user and g.user.role == 'finance' %}
+    <div class="app">
+      <header class="topbar">
+        <button type="button"
+                class="hamburger"
+                id="navtoggle"
+                aria-label="{{ t('menu') }}"
+                aria-expanded="true"
+                aria-controls="sidebar">
+          <i></i><i></i><i></i>
+        </button>
+        <a class="brand-top" href="/">
+        <img src="{{ url_for('static', filename='img/logo-hands-white.png') }}"
+             alt="People &amp; Partners"><span class="bt">People &amp; Partners<small>Insurance PLC · PCCMS</small></span></a>
+        <span class="spacer"></span>
+        <span class="muted">{{ t("language") }}</span>
+        <div class="seg"><a href="{{ url_for('common.set_lang', code='en', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'en' }}">English</a><a href="{{ url_for('common.set_lang', code='km', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'km' }}">ខ្មែរ</a></div>
+        <div class="seg">
+          <button type="button"
+                  data-theme-btn="light">{{ t("light") }}</button><button type="button"
+                                                                          data-theme-btn="dark">{{ t("dark") }}</button>
         </div>
-        <a href="{{ url_for('auth.change_password') }}">{{ t('change_password') }}</a>
-        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t('logout') }}</button></form>
+        {% if g.user %}
+          {% if officer %}<a class="btn sm" href="{{ url_for('officer.notifications', unread=1) }}" title="{{ t('nav_notifications') }}" aria-label="{{ t('nav_notifications') }}">🔔{% if unread_count %} <span class="badge-count">{{ unread_count }}</span>{% endif %}</a>{% endif %}
+          {% if g.user and not officer and not sysadmin and not finance %}<a class="btn sm" href="{{ url_for('clinic.notifications') }}" title="{{ t('nav_notifications') }}" aria-label="{{ t('nav_notifications') }}">🔔{% if unread_count %} <span class="badge-count">{{ unread_count }}</span>{% endif %}</a>{% endif %}
+          <div class="menu">
+            <button class="userchip"
+                    data-menu
+                    aria-label="{{ t('profile') }}"><span class="av">{{ g.user.username[:1]|upper }}</span>{{ g.user.username }}</button>
+            <div class="menu-pop">
+              <div class="who">
+                <strong>{{ g.user.username }}</strong>
+                <div class="muted">{{ g.user.clinic_name or (t("role_system_admin") if sysadmin else (t('role_finance') if finance else t('role_officer'))) }}</div>
+              </div>
+              <div class="menu-prefs">
+                <div class="seg"><a href="{{ url_for('common.set_lang', code='en', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'en' }}">English</a><a href="{{ url_for('common.set_lang', code='km', next=request.full_path.rstrip('?')) }}" class="{{ 'on' if lang == 'km' }}">ខ្មែរ</a></div>
+                <div class="seg">
+                  <button type="button"
+                          data-theme-btn="light">{{ t("light") }}</button><button type="button" data-theme-btn="dark">{{ t("dark") }}</button>
+                </div>
+              </div>
+              <a href="{{ url_for('auth.change_password') }}">{{ t("change_password") }}</a>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t("logout") }}</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+      </header>
+      <div class="shell">
+        <aside class="sidebar" id="sidebar">
+          <div class="navtitle">{{ t("menu") }}</div>
+          <nav class="nav">
+            {% set ep = request.endpoint %}
+            {% if officer %}
+              <a href="{{ url_for('officer.dashboard') }}"
+                 class="{{ 'active' if ep == 'officer.dashboard' }}">{{ t("nav_dashboard") }}</a>
+              <a href="{{ url_for('officer.clinics') }}"
+                 class="{{ 'active' if ep and ep.startswith('officer.clinic') }}">{{ t("nav_clinics") }}</a>
+              <a href="{{ url_for('officer.patients') }}"
+                 class="{{ 'active' if ep and ep.startswith('officer.patients') }}">{{ t("nav_patients") }}</a>
+              <a href="{{ url_for('officer.notifications') }}" class="{{ 'active' if ep == 'officer.notifications' }}">{{ t("nav_notifications") }}{% if unread_count %}<span class="badge-count">{{ unread_count }}</span>{% endif %}</a>
+              <a href="{{ url_for('officer.audit_trail') }}"
+                 class="{{ 'active' if ep == 'officer.audit_trail' }}">{{ t("nav_audit") }}</a>
+            {% elif finance %}
+              <a href="{{ url_for('finance.index') }}"
+                 class="{{ 'active' if ep == 'finance.index' and request.args.get('view') != 'done' }}">{{ t("nav_finance_todo") }}</a>
+              <a href="{{ url_for('finance.index', view='done') }}"
+                 class="{{ 'active' if ep == 'finance.index' and request.args.get('view') == 'done' }}">{{ t("nav_finance_done") }}</a>
+            {% elif sysadmin %}
+              <a href="{{ url_for('admin.users') }}"
+                 class="{{ 'active' if ep and ep.startswith('admin.user') }}">{{ t("nav_users") }}</a>
+              <a href="{{ url_for('admin.audit_trail') }}"
+                 class="{{ 'active' if ep == 'admin.audit_trail' }}">{{ t("nav_audit") }}</a>
+            {% else %}
+              <a href="{{ url_for('clinic.tracking') }}"
+                 class="{{ 'active' if ep == 'clinic.tracking' }}">{{ t("nav_tracking") }}</a>
+              <a href="{{ url_for('clinic.patients') }}"
+                 class="{{ 'active' if ep and (ep.startswith('clinic.patients') or ep.startswith('clinic.claim')) }}">{{ t("nav_patients") }}</a>
+              <a href="{{ url_for('clinic.documents') }}"
+                 class="{{ 'active' if ep == 'clinic.documents' }}">{{ t("nav_docs") }}</a>
+              <a href="{{ url_for('clinic.payments') }}"
+                 class="{{ 'active' if ep == 'clinic.payments' }}">{{ t("nav_payment") }}</a>
+              <a href="{{ url_for('clinic.batches') }}"
+                 class="{{ 'active' if ep in ('clinic.batches','clinic.slip') }}">{{ t("nav_batches") }}</a>
+              <a href="{{ url_for('clinic.notifications') }}" class="{{ 'active' if ep == 'clinic.notifications' }}">{{ t("nav_notifications") }}{% if unread_count %}<span class="badge-count">{{ unread_count }}</span>{% endif %}</a>
+              <a href="{{ url_for('clinic.analysis') }}"
+                 class="{{ 'active' if ep == 'clinic.analysis' }}">{{ t("nav_analysis") }}</a>
+            {% endif %}
+          </nav>
+        </aside>
+        <div class="navscrim" id="navscrim"></div>
+        <div class="main">
+          <main class="content">
+            {% for m in get_flashed_messages() %}<div class="flash {{ m[0] }}"
+                                                      role="{{ 'alert' if m[0] == 'err' else 'status' }}">{{ m[1] }}</div>{% endfor %}
+            {% block content %}{% endblock %}
+          </main>
+          <footer class="footer">
+            {{ t("footer") }}
+          </footer>
+        </div>
       </div>
     </div>
-    {% endif %}
-  </header>
-  <div class="shell">
-  <aside class="sidebar" id="sidebar">
-    <div class="navtitle">{{ t('menu') }}</div>
-    <nav class="nav">
-      {% set ep = request.endpoint %}
-      {% if officer %}
-        <a href="{{ url_for('officer.dashboard') }}" class="{{ 'active' if ep == 'officer.dashboard' }}">{{ t('nav_dashboard') }}</a>
-        <a href="{{ url_for('officer.clinics') }}" class="{{ 'active' if ep and ep.startswith('officer.clinic') }}">{{ t('nav_clinics') }}</a>
-        <a href="{{ url_for('officer.patients') }}" class="{{ 'active' if ep and ep.startswith('officer.patients') }}">{{ t('nav_patients') }}</a>
-        <a href="{{ url_for('officer.notifications') }}" class="{{ 'active' if ep == 'officer.notifications' }}">{{ t('nav_notifications') }}{% if unread_count %}<span class="badge-count">{{ unread_count }}</span>{% endif %}</a>
-        <a href="{{ url_for('officer.audit_trail') }}" class="{{ 'active' if ep == 'officer.audit_trail' }}">{{ t('nav_audit') }}</a>
-      {% elif finance %}
-        <a href="{{ url_for('finance.index') }}" class="{{ 'active' if ep == 'finance.index' and request.args.get('view') != 'done' }}">{{ t('nav_finance_todo') }}</a>
-        <a href="{{ url_for('finance.index', view='done') }}" class="{{ 'active' if ep == 'finance.index' and request.args.get('view') == 'done' }}">{{ t('nav_finance_done') }}</a>
-      {% elif sysadmin %}
-        <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep and ep.startswith('admin.user') }}">{{ t('nav_users') }}</a>
-        <a href="{{ url_for('admin.audit_trail') }}" class="{{ 'active' if ep == 'admin.audit_trail' }}">{{ t('nav_audit') }}</a>
-      {% else %}
-        <a href="{{ url_for('clinic.tracking') }}" class="{{ 'active' if ep == 'clinic.tracking' }}">{{ t('nav_tracking') }}</a>
-        <a href="{{ url_for('clinic.patients') }}" class="{{ 'active' if ep and (ep.startswith('clinic.patients') or ep.startswith('clinic.claim')) }}">{{ t('nav_patients') }}</a>
-        <a href="{{ url_for('clinic.documents') }}" class="{{ 'active' if ep == 'clinic.documents' }}">{{ t('nav_docs') }}</a>
-        <a href="{{ url_for('clinic.payments') }}" class="{{ 'active' if ep == 'clinic.payments' }}">{{ t('nav_payment') }}</a>
-        <a href="{{ url_for('clinic.batches') }}" class="{{ 'active' if ep in ('clinic.batches','clinic.slip') }}">{{ t('nav_batches') }}</a>
-        <a href="{{ url_for('clinic.notifications') }}" class="{{ 'active' if ep == 'clinic.notifications' }}">{{ t('nav_notifications') }}{% if unread_count %}<span class="badge-count">{{ unread_count }}</span>{% endif %}</a>
-        <a href="{{ url_for('clinic.analysis') }}" class="{{ 'active' if ep == 'clinic.analysis' }}">{{ t('nav_analysis') }}</a>
-      {% endif %}
-    </nav>
-  </aside>
-  <div class="navscrim" id="navscrim"></div>
-  <div class="main">
-    <main class="content">
-      {% for m in get_flashed_messages() %}<div class="flash {{ m[0] }}" role="{{ 'alert' if m[0] == 'err' else 'status' }}">{{ m[1] }}</div>{% endfor %}
-      {% block content %}{% endblock %}
-    </main>
-    <footer class="footer">{{ t('footer') }}</footer>
-  </div>
-  </div>
-</div>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
 </html>

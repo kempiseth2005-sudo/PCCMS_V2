@@ -1,23 +1,64 @@
 """Clinic Admin area. Every query is scoped by g.user['clinic_id'] (row-level isolation)."""
+
 import csv
 import io
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
-from .core import (csv_safe, parse_period, STATUS_LABEL, CLAIM_TYPES, PHONE_RE, STATUSES, TZ, audit, flash_t, get_db, like, login_required, now, order_by, page_arg,
-                   paginate, parse_amount, q, to_id, today, valid_date)
-from .members import check_card, policy_state, source as member_source
 from . import services
+from .core import (
+    CLAIM_TYPES,
+    PHONE_RE,
+    STATUS_LABEL,
+    STATUSES,
+    TZ,
+    audit,
+    csv_safe,
+    flash_t,
+    get_db,
+    like,
+    login_required,
+    now,
+    order_by,
+    page_arg,
+    paginate,
+    parse_amount,
+    parse_period,
+    q,
+    to_id,
+    today,
+    valid_date,
+)
+from .members import check_card, policy_state
+from .members import source as member_source
 from .services import Blocked, analytics, create_claim, make_batch, update_claim
 from .views_common import render_slip, save_uploads
 
 bp = Blueprint("clinic", __name__, url_prefix="/clinic")
 
-PATIENT_SORT = {"id": "id", "patient": "patient_name COLLATE NOCASE", "admit": "admit_date", "amount": "amount_cents", "status": "status",
-                "insured": "insured_name COLLATE NOCASE"}
+PATIENT_SORT = {
+    "id": "id",
+    "patient": "patient_name COLLATE NOCASE",
+    "admit": "admit_date",
+    "amount": "amount_cents",
+    "status": "status",
+    "insured": "insured_name COLLATE NOCASE",
+}
 
 
 @bp.before_request
@@ -37,8 +78,17 @@ def _insured_public(i):
 
 def _policy_public(p):
     st = policy_state(p)
-    return dict(id=p["id"], type_name=p["type_name"], category=p["category"], plan=p["plan_name"], period_start=p["period_start"], period_end=p["period_end"],
-                status=p["status"], state=st, policy_tail=p["policy_no"][-4:])           # the full number is never sent: the clinic must read it from the card
+    return dict(
+        id=p["id"],
+        type_name=p["type_name"],
+        category=p["category"],
+        plan=p["plan_name"],
+        period_start=p["period_start"],
+        period_end=p["period_end"],
+        status=p["status"],
+        state=st,
+        policy_tail=p["policy_no"][-4:],
+    )  # the full number is never sent: the clinic must read it from the card
 
 
 @bp.route("/lookup/insureds")
@@ -53,8 +103,17 @@ def lookup_insured(insured_id):
     i = member_source().get_insured(insured_id)
     if i is None:
         abort(404)
-    ben = [dict(id=b["id"], full_name=b["full_name"], birth_date=b["birth_date"], gender=b["gender"], relationship=b["relationship"], n_policies=b["n_policies"])
-           for b in member_source().beneficiaries_of(insured_id)]
+    ben = [
+        dict(
+            id=b["id"],
+            full_name=b["full_name"],
+            birth_date=b["birth_date"],
+            gender=b["gender"],
+            relationship=b["relationship"],
+            n_policies=b["n_policies"],
+        )
+        for b in member_source().beneficiaries_of(insured_id)
+    ]
     return jsonify(insured=_insured_public(i), beneficiaries=ben)
 
 
@@ -65,10 +124,23 @@ def lookup_beneficiary(beneficiary_id):
     if b is None:
         abort(404)
     pols = [_policy_public(p) for p in src.policies_of_beneficiary(beneficiary_id)]
-    hist = q("""SELECT id, claim_no, claim_type, diagnosis, admit_date, status FROM claims
-                WHERE clinic_id=? AND member_id=? ORDER BY id DESC LIMIT 10""", (cid(), beneficiary_id))
-    return jsonify(beneficiary=dict(id=b["id"], full_name=b["full_name"], birth_date=b["birth_date"], gender=b["gender"], relationship=b["relationship"],
-                                    insured_name=b["insured_name"]), policies=pols, history=[dict(h) for h in hist])
+    hist = q(
+        """SELECT id, claim_no, claim_type, diagnosis, admit_date, status FROM claims
+                WHERE clinic_id=? AND member_id=? ORDER BY id DESC LIMIT 10""",
+        (cid(), beneficiary_id),
+    )
+    return jsonify(
+        beneficiary=dict(
+            id=b["id"],
+            full_name=b["full_name"],
+            birth_date=b["birth_date"],
+            gender=b["gender"],
+            relationship=b["relationship"],
+            insured_name=b["insured_name"],
+        ),
+        policies=pols,
+        history=[dict(h) for h in hist],
+    )
 
 
 @bp.route("/verify-card", methods=["POST"])
@@ -81,18 +153,40 @@ def verify_card():
         return jsonify(error="invalid_field"), 422
     db = get_db()
     since = (datetime.now(TZ) - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
-    if db.execute("SELECT COUNT(*) FROM card_verifications WHERE user_id=? AND result!='valid' AND checked_at>=?", (g.user["id"], since)).fetchone()[0] >= 10:
-        return jsonify(error="too_many_attempts"), 429          # stops guessing policy numbers
+    if (
+        db.execute(
+            "SELECT COUNT(*) FROM card_verifications WHERE user_id=? AND result!='valid' AND checked_at>=?",
+            (g.user["id"], since),
+        ).fetchone()[0]
+        >= 10
+    ):
+        return jsonify(error="too_many_attempts"), 429  # stops guessing policy numbers
     src = member_source()
     b = src.get_beneficiary(bid)
     result, pol = check_card(b, src.policies_of_beneficiary(bid) if b else [], entered)
-    cur = db.execute("""INSERT INTO card_verifications(clinic_id,user_id,insured_id,member_id,policy_id,policy_entered,result,source,checked_at)
+    cur = db.execute(
+        """INSERT INTO card_verifications(clinic_id,user_id,insured_id,member_id,policy_id,policy_entered,result,source,checked_at)
                         VALUES (?,?,?,?,?,?,?,?,?)""",
-                     (cid(), g.user["id"], b["insured_id"] if b else None, b["id"] if b else None, pol["id"] if pol else None, entered, result, src.name, now()))
+        (
+            cid(),
+            g.user["id"],
+            b["insured_id"] if b else None,
+            b["id"] if b else None,
+            pol["id"] if pol else None,
+            entered,
+            result,
+            src.name,
+            now(),
+        ),
+    )
     audit("card.verify", "card_verification", cur.lastrowid, result)
     db.commit()
-    return jsonify(result=result, verification_id=cur.lastrowid if result == "valid" else None, policy_id=pol["id"] if pol else None,
-                   new_url=url_for("clinic.claim_new", v=cur.lastrowid) if result == "valid" else None)
+    return jsonify(
+        result=result,
+        verification_id=cur.lastrowid if result == "valid" else None,
+        policy_id=pol["id"] if pol else None,
+        new_url=url_for("clinic.claim_new", v=cur.lastrowid) if result == "valid" else None,
+    )
 
 
 @bp.route("/tracking")
@@ -111,7 +205,15 @@ def tracking():
     for r in q("""SELECT * FROM card_verifications WHERE clinic_id=? ORDER BY id DESC LIMIT 10""", (cid(),)):
         b = src.get_beneficiary(r["member_id"]) if r["member_id"] else None
         recent.append(dict(r, name=b["full_name"] if b else "—", insured=b["insured_name"] if b else "—"))
-    return render_template("clinic/tracking.html", recent=recent, rows=rows_, searched=searched, too_short=too_short, ins_q=ins_q, ben_q=ben_q)
+    return render_template(
+        "clinic/tracking.html",
+        recent=recent,
+        rows=rows_,
+        searched=searched,
+        too_short=too_short,
+        ins_q=ins_q,
+        ben_q=ben_q,
+    )
 
 
 @bp.route("/tracking/new", methods=["POST"])
@@ -125,8 +227,11 @@ def tracking_new():
         return redirect(url_for("clinic.tracking"))
     st = policy_state(pol)
     result = "valid" if st == "active" else st
-    cur = get_db().execute("""INSERT INTO card_verifications(clinic_id,user_id,insured_id,member_id,policy_id,policy_entered,result,source,checked_at)
-                              VALUES (?,?,?,?,?,?,?,?,?)""", (cid(), g.user["id"], b["insured_id"], b["id"], pol["id"], pol["policy_no"], result, src.name, now()))
+    cur = get_db().execute(
+        """INSERT INTO card_verifications(clinic_id,user_id,insured_id,member_id,policy_id,policy_entered,result,source,checked_at)
+                              VALUES (?,?,?,?,?,?,?,?,?)""",
+        (cid(), g.user["id"], b["insured_id"], b["id"], pol["id"], pol["policy_no"], result, src.name, now()),
+    )
     audit("card.verify", "card_verification", cur.lastrowid, result)
     get_db().commit()
     if result != "valid":
@@ -141,7 +246,8 @@ def patients():
     a = request.args
     where, args = ["clinic_id=?"], [cid()]
     if a.get("status") in STATUSES:
-        where.append("status=?"); args.append(a["status"])
+        where.append("status=?")
+        args.append(a["status"])
     s = a.get("s", "").strip()[:100]
     if s:
         where.append("(patient_name LIKE ? ESCAPE '\\' OR claim_no LIKE ? ESCAPE '\\' OR CAST(id AS TEXT)=?)")
@@ -155,8 +261,10 @@ def patients():
 
 # ------------------------------------------------------------ create / edit
 def _read_claim_form():
-    f = {k: request.form.get(k, "").strip() for k in (
-        "diagnosis", "claim_type", "contact_number", "admit_date", "discharge_date", "amount", "remark")}
+    f = {
+        k: request.form.get(k, "").strip()
+        for k in ("diagnosis", "claim_type", "contact_number", "admit_date", "discharge_date", "amount", "remark")
+    }
     errs = {}
     if not f["diagnosis"]:
         errs["diagnosis"] = "err_required"
@@ -194,8 +302,18 @@ def _usable_verification(vid):
 
 def _picked(ben, pol):
     """Patient summary shown above the form after the card was verified (also when the form is shown again after an error)."""
-    return dict(rows=[("patient_name", ben["full_name"]), ("birth_date", ben["birth_date"]), ("relationship", ben["relationship"]), ("insured_name", ben["insured_name"]),
-                      ("policy_type", pol["type_name"]), ("plan", pol["plan_name"]), ("policy_no", pol["policy_no"]), ("policy_period", "%s → %s" % (pol["period_start"], pol["period_end"]))])
+    return dict(
+        rows=[
+            ("patient_name", ben["full_name"]),
+            ("birth_date", ben["birth_date"]),
+            ("relationship", ben["relationship"]),
+            ("insured_name", ben["insured_name"]),
+            ("policy_type", pol["type_name"]),
+            ("plan", pol["plan_name"]),
+            ("policy_no", pol["policy_no"]),
+            ("policy_period", "%s → %s" % (pol["period_start"], pol["period_end"])),
+        ]
+    )
 
 
 @bp.route("/patients/new", methods=["GET", "POST"])
@@ -215,20 +333,35 @@ def claim_new():
         f, errs = _read_claim_form()
         adm = f["admit_date"]
         if not errs and adm < ben["birth_date"]:
-            errs["admit_date"] = "err_date"                          # cannot be treated before birth (also keeps the age CHECK valid)
+            errs["admit_date"] = "err_date"  # cannot be treated before birth (also keeps the age CHECK valid)
         if errs:
             flash_t("invalid_field", "err")
         elif not pol["period_start"] <= adm <= pol["period_end"]:
             errs["admit_date"] = "admit_outside_period"
             flash_t("admit_outside_period", "err")
-        elif q("""SELECT 1 FROM claims WHERE clinic_id=? AND member_id=? AND admit_date=? AND claim_type=? AND amount_cents=?
-                  AND diagnosis=? COLLATE NOCASE""", (cid(), ben["id"], adm, f["claim_type"], f["amount_cents"], f["diagnosis"]), one=True):
+        elif q(
+            """SELECT 1 FROM claims WHERE clinic_id=? AND member_id=? AND admit_date=? AND claim_type=? AND amount_cents=?
+                  AND diagnosis=? COLLATE NOCASE""",
+            (cid(), ben["id"], adm, f["claim_type"], f["amount_cents"], f["diagnosis"]),
+            one=True,
+        ):
             flash_t("dup_claim", "err")
         else:
             born = ben["birth_date"]
-            f.update(member_id=ben["id"], insured_id=ben["insured_id"], policy_id=pol["id"], policy_type=pol["type_name"], company_name=None,
-                     insured_name=ben["insured_name"], patient_name=ben["full_name"], gender=ben["gender"], birth_date=born, policy_no=pol["policy_no"],
-                     card_verification_id=ver["id"], age=int(adm[:4]) - int(born[:4]) - (1 if adm[5:] < born[5:] else 0))
+            f.update(
+                member_id=ben["id"],
+                insured_id=ben["insured_id"],
+                policy_id=pol["id"],
+                policy_type=pol["type_name"],
+                company_name=None,
+                insured_name=ben["insured_name"],
+                patient_name=ben["full_name"],
+                gender=ben["gender"],
+                birth_date=born,
+                policy_no=pol["policy_no"],
+                card_verification_id=ver["id"],
+                age=int(adm[:4]) - int(born[:4]) - (1 if adm[5:] < born[5:] else 0),
+            )
             db, written = get_db(), []
             try:
                 claim_id = create_claim(cid(), g.user, f)
@@ -236,17 +369,27 @@ def claim_new():
                 db.commit()
             except Exception as e:
                 db.rollback()
-                for p in written:                                    # do not leave files of a record that was not saved
+                for p in written:  # do not leave files of a record that was not saved
                     p.unlink(missing_ok=True)
                 if isinstance(e, sqlite3.IntegrityError) and "card_verification_id" in str(e):
-                    flash_t("verification_used", "err")              # two clicks / two tabs used the same card check at once
+                    flash_t("verification_used", "err")  # two clicks / two tabs used the same card check at once
                     return redirect(url_for("clinic.tracking"))
                 raise
             flash_t("record_saved")
             if bad:
-                flash_t("file_rejected", "err"); flash(("err", ", ".join(bad)))
+                flash_t("file_rejected", "err")
+                flash(("err", ", ".join(bad)))
             return redirect(url_for("clinic.patients"))
-    return render_template("clinic/claim_form.html", f=f, errs=errs, edit=False, files=[], picked=picked, ver_id=ver["id"], period=(pol["period_start"], pol["period_end"]))
+    return render_template(
+        "clinic/claim_form.html",
+        f=f,
+        errs=errs,
+        edit=False,
+        files=[],
+        picked=picked,
+        ver_id=ver["id"],
+        period=(pol["period_start"], pol["period_end"]),
+    )
 
 
 @bp.route("/patients/<id:claim_id>/edit", methods=["GET", "POST"])
@@ -254,14 +397,19 @@ def claim_edit(claim_id):
     c = q("SELECT * FROM claims WHERE id=? AND clinic_id=?", (claim_id, cid()), one=True)
     if c is None:
         abort(404)
-    if c["status"] not in ("Pending", "Reject"):                   # a rejected claim can be edited and resubmitted (back to Pending, same number)
+    if c["status"] not in (
+        "Pending",
+        "Reject",
+    ):  # a rejected claim can be edited and resubmitted (back to Pending, same number)
         flash_t("only_pending_edit", "err")
         return redirect(url_for("common.claim_detail", claim_id=claim_id))
     f, errs = dict(c), {}
     f["amount"] = "%.2f" % (c["amount_cents"] / 100)
     if request.method == "POST":
         f, errs = _read_claim_form()
-        m = member_source().get_policy(c["policy_id"]) if c["policy_id"] else None   # legacy rows have no policy: no coverage check
+        m = (
+            member_source().get_policy(c["policy_id"]) if c["policy_id"] else None
+        )  # legacy rows have no policy: no coverage check
         if not errs and m and not m["period_start"] <= f["admit_date"] <= m["period_end"]:
             errs["admit_date"] = "member_expired"
         if errs:
@@ -283,16 +431,23 @@ def claim_edit(claim_id):
                 raise
             flash_t("record_resubmitted" if c["status"] == "Reject" else "record_saved")
             if bad:
-                flash_t("file_rejected", "err"); flash(("err", ", ".join(bad)))
+                flash_t("file_rejected", "err")
+                flash(("err", ", ".join(bad)))
             return redirect(url_for("clinic.patients"))
     files = q("SELECT * FROM claim_files WHERE claim_id=?", (claim_id,))
-    return render_template("clinic/claim_form.html", f=f, errs=errs, edit=True, files=files, claim=c, picked=None, ver_id="")
+    return render_template(
+        "clinic/claim_form.html", f=f, errs=errs, edit=True, files=files, claim=c, picked=None, ver_id=""
+    )
 
 
 @bp.route("/files/<id:file_id>/delete", methods=["POST"])
 def file_delete(file_id):
     """Remove a wrongly uploaded file — only while the record is Pending or Rejected and only from the clinic's own records."""
-    f = q("""SELECT f.*, c.status FROM claim_files f JOIN claims c ON c.id=f.claim_id WHERE f.id=? AND c.clinic_id=?""", (file_id, cid()), one=True)
+    f = q(
+        """SELECT f.*, c.status FROM claim_files f JOIN claims c ON c.id=f.claim_id WHERE f.id=? AND c.clinic_id=?""",
+        (file_id, cid()),
+        one=True,
+    )
     if f is None:
         abort(404)
     if f["status"] not in ("Pending", "Reject"):
@@ -318,7 +473,10 @@ def deduction_reply(claim_id):
     except Blocked as e:
         flash_t(e.key, "err")
         return redirect(url_for("common.claim_detail", claim_id=claim_id))
-    flash_t(("deduct_confirmed" if decision == "confirm" else "deduct_disputed") if ok else "review_conflict", "ok" if ok else "err")
+    flash_t(
+        ("deduct_confirmed" if decision == "confirm" else "deduct_disputed") if ok else "review_conflict",
+        "ok" if ok else "err",
+    )
     return redirect(url_for("common.claim_detail", claim_id=claim_id))
 
 
@@ -351,7 +509,8 @@ def add_documents(claim_id):
         raise
     flash_t("docs_added")
     if bad:
-        flash_t("file_rejected", "err"); flash(("err", ", ".join(bad)))
+        flash_t("file_rejected", "err")
+        flash(("err", ", ".join(bad)))
     return redirect(url_for("common.claim_detail", claim_id=claim_id))
 
 
@@ -368,8 +527,13 @@ def _batch_page(kind):
         where.append("(patient_name LIKE ? ESCAPE '\\' OR claim_no LIKE ? ESCAPE '\\')")
         args += [like(s)] * 2
     rows = q(f"SELECT * FROM claims WHERE {' AND '.join(where)} ORDER BY admit_date, id", args)
-    if kind == "payment_settlement":                      # the clinic confirms the amount it is really paid (billed amount minus any confirmed deduction)
-        rows = [dict(r, amount_cents=r["payable_cents"] if r["payable_cents"] is not None else r["amount_cents"]) for r in rows]
+    if (
+        kind == "payment_settlement"
+    ):  # the clinic confirms the amount it is really paid (billed amount minus any confirmed deduction)
+        rows = [
+            dict(r, amount_cents=r["payable_cents"] if r["payable_cents"] is not None else r["amount_cents"])
+            for r in rows
+        ]
     return rows, s
 
 
@@ -415,14 +579,18 @@ def _batch_filters():
     a = request.args
     where, args = ["b.clinic_id=?"], [cid()]
     if a.get("type") in BATCH_TYPES:
-        where.append("b.batch_type=?"); args.append(a["type"])
+        where.append("b.batch_type=?")
+        args.append(a["type"])
     if valid_date(a.get("from", "")):
-        where.append("substr(b.created_at,1,10)>=?"); args.append(a["from"])
+        where.append("substr(b.created_at,1,10)>=?")
+        args.append(a["from"])
     if valid_date(a.get("to", "")):
-        where.append("substr(b.created_at,1,10)<=?"); args.append(a["to"])
+        where.append("substr(b.created_at,1,10)<=?")
+        args.append(a["to"])
     s = a.get("s", "").strip()[:60]
     if s:
-        where.append("b.batch_no LIKE ? ESCAPE '\\'"); args.append(like(s))
+        where.append("b.batch_no LIKE ? ESCAPE '\\'")
+        args.append(like(s))
     return " AND ".join(where), args
 
 
@@ -431,7 +599,10 @@ def batches():
     w, a = _batch_filters()
     tot = q(f"SELECT COUNT(*) n, COALESCE(SUM(total_cents),0) s FROM transmittal_batches b WHERE {w}", a, one=True)
     pg = paginate(tot["n"], page_arg())
-    rows = q(f"SELECT b.* FROM transmittal_batches b WHERE {w} ORDER BY b.id DESC LIMIT ? OFFSET ?", (*a, pg["per_page"], pg["offset"]))
+    rows = q(
+        f"SELECT b.* FROM transmittal_batches b WHERE {w} ORDER BY b.id DESC LIMIT ? OFFSET ?",
+        (*a, pg["per_page"], pg["offset"]),
+    )
     return render_template("clinic/batches.html", rows=rows, pg=pg, args=request.args, total_cents=tot["s"])
 
 
@@ -439,19 +610,53 @@ def batches():
 def batches_csv():
     """Report of the filtered transmittal history: one line per record on each slip."""
     w, a = _batch_filters()
-    rows = q(f"""SELECT b.batch_no, b.batch_type, b.created_at, b.signed_by, c.claim_no, c.insured_name, c.patient_name, c.claim_type,
+    rows = q(
+        f"""SELECT b.batch_no, b.batch_type, b.created_at, b.signed_by, c.claim_no, c.insured_name, c.patient_name, c.claim_type,
                  c.admit_date, bc.amount_cents FROM transmittal_batches b JOIN batch_claims bc ON bc.batch_id=b.id JOIN claims c ON c.id=bc.claim_id
-                 WHERE {w} ORDER BY b.id DESC, c.patient_name COLLATE NOCASE""", a)
+                 WHERE {w} ORDER BY b.id DESC, c.patient_name COLLATE NOCASE""",
+        a,
+    )
     buf = io.StringIO()
     wr = csv.writer(buf)
-    wr.writerow(["Batch No", "Type", "Date", "Signed by", "Notice No", "Insured", "Patient", "Claim code", "Admit", "Amount USD"])
+    wr.writerow(
+        [
+            "Batch No",
+            "Type",
+            "Date",
+            "Signed by",
+            "Notice No",
+            "Insured",
+            "Patient",
+            "Claim code",
+            "Admit",
+            "Amount USD",
+        ]
+    )
     for r in rows:
-        wr.writerow([csv_safe(v) for v in (r["batch_no"], "Documents" if r["batch_type"] == "document_submission" else "Payment", r["created_at"], r["signed_by"] or "",
-                                          r["claim_no"], r["insured_name"], r["patient_name"], r["claim_type"], r["admit_date"],
-                                          "%.2f" % (r["amount_cents"] / 100))])
+        wr.writerow(
+            [
+                csv_safe(v)
+                for v in (
+                    r["batch_no"],
+                    "Documents" if r["batch_type"] == "document_submission" else "Payment",
+                    r["created_at"],
+                    r["signed_by"] or "",
+                    r["claim_no"],
+                    r["insured_name"],
+                    r["patient_name"],
+                    r["claim_type"],
+                    r["admit_date"],
+                    "%.2f" % (r["amount_cents"] / 100),
+                )
+            ]
+        )
     audit("batches.export", detail=request.query_string.decode()[:200])
     get_db().commit()
-    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=transmittal_history.csv"})
+    return Response(
+        "\ufeff" + buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=transmittal_history.csv"},
+    )
 
 
 @bp.route("/batches/<id:batch_id>/slip")
@@ -486,32 +691,56 @@ def _scope():
     text = (a.get("s") or "").strip()[:60]
     where, args = ["%s BETWEEN ? AND ?" % REPORT_BASIS[basis]], [start, end]
     if chosen and len(chosen) < len(STATUSES):
-        where.append("c.status IN (%s)" % ",".join("?" * len(chosen))); args += chosen
+        where.append("c.status IN (%s)" % ",".join("?" * len(chosen)))
+        args += chosen
     if ctype:
-        where.append("c.claim_type=?"); args.append(ctype)
+        where.append("c.claim_type=?")
+        args.append(ctype)
     if text:
-        where.append("(c.insured_name LIKE ? ESCAPE '\\' OR c.patient_name LIKE ? ESCAPE '\\' OR c.claim_no LIKE ? ESCAPE '\\')"); args += [like(text)] * 3
-    return dict(kind=kind, value=value, start=start, end=end, basis=basis, statuses=chosen, type=ctype, text=text), " AND ".join(where), args
+        where.append(
+            "(c.insured_name LIKE ? ESCAPE '\\' OR c.patient_name LIKE ? ESCAPE '\\' OR c.claim_no LIKE ? ESCAPE '\\')"
+        )
+        args += [like(text)] * 3
+    return (
+        dict(kind=kind, value=value, start=start, end=end, basis=basis, statuses=chosen, type=ctype, text=text),
+        " AND ".join(where),
+        args,
+    )
 
 
 @bp.route("/analysis")
 def analysis():
     scope, w, a = _scope()
     d = analytics(cid(), None, extra=(w, a))
-    rows = q(f"SELECT c.* FROM claims c WHERE c.clinic_id=? AND {w} ORDER BY c.admit_date DESC, c.id DESC LIMIT ?", (cid(), *a, REPORT_LIMIT))
-    return render_template("clinic/analysis.html", d=d, scope=scope, rows=rows, truncated=d["total_count"] > REPORT_LIMIT, limit=REPORT_LIMIT, args=request.args)
+    rows = q(
+        f"SELECT c.* FROM claims c WHERE c.clinic_id=? AND {w} ORDER BY c.admit_date DESC, c.id DESC LIMIT ?",
+        (cid(), *a, REPORT_LIMIT),
+    )
+    return render_template(
+        "clinic/analysis.html",
+        d=d,
+        scope=scope,
+        rows=rows,
+        truncated=d["total_count"] > REPORT_LIMIT,
+        limit=REPORT_LIMIT,
+        args=request.args,
+    )
 
 
 @bp.route("/analysis/export.xlsx")
 def analysis_xlsx():
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
+
     scope, w, a = _scope()
     d = analytics(cid(), None, extra=(w, a))
-    rows = q(f"""SELECT c.*,
+    rows = q(
+        f"""SELECT c.*,
         (SELECT b.batch_no FROM batch_claims bc JOIN transmittal_batches b ON b.id=bc.batch_id WHERE bc.claim_id=c.id AND b.batch_type='document_submission') doc_batch,
         (SELECT b.batch_no FROM batch_claims bc JOIN transmittal_batches b ON b.id=bc.batch_id WHERE bc.claim_id=c.id AND b.batch_type='payment_settlement') pay_batch
-        FROM claims c WHERE c.clinic_id=? AND {w} ORDER BY c.admit_date, c.id""", (cid(), *a))
+        FROM claims c WHERE c.clinic_id=? AND {w} ORDER BY c.admit_date, c.id""",
+        (cid(), *a),
+    )
     wb = Workbook()
     head, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
 
@@ -527,7 +756,14 @@ def analysis_xlsx():
     ws.append(["Status", "Records", "Amount USD", "Share of amount %"])
     for st in STATUSES:
         x = d["status"][st]
-        ws.append([STATUS_LABEL.get(st, st), x["count"], x["cents"] / 100, round(100 * x["cents"] / d["total_cents"], 1) if d["total_cents"] else 0])
+        ws.append(
+            [
+                STATUS_LABEL.get(st, st),
+                x["count"],
+                x["cents"] / 100,
+                round(100 * x["cents"] / d["total_cents"], 1) if d["total_cents"] else 0,
+            ]
+        )
     ws.append(["Total", d["total_count"], d["total_cents"] / 100, 100 if d["total_cents"] else 0])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
@@ -535,22 +771,84 @@ def analysis_xlsx():
         r[0].number_format = "#,##0.00"
     style(ws, [28, 12, 16, 20])
     ws.append([])
-    ws.append(["Period", "All dates" if scope["kind"] == "all" else "%s %s (%s to %s)" % (scope["kind"], scope["value"], scope["start"], scope["end"])])
+    ws.append(
+        [
+            "Period",
+            "All dates"
+            if scope["kind"] == "all"
+            else "%s %s (%s to %s)" % (scope["kind"], scope["value"], scope["start"], scope["end"]),
+        ]
+    )
     ws.append(["Date basis", scope["basis"]])
     ws.append(["Statuses", ", ".join(scope["statuses"]) or "all"])
     ws.append(["Claim code", scope["type"] or "all"])
     ws.append(["Search", csv_safe(scope["text"])])
 
     ws = wb.create_sheet("Records")
-    ws.append(["Notice No", "Insured", "Patient", "Birth date", "Sex", "Age", "Policy type", "Policy no", "Diagnosis", "Claim code", "Contact", "Admit", "Discharge",
-               "Amount USD", "Status", "Payment date", "Amount paid USD", "Payment reference", "Reject reason", "Record created", "Document batch", "Payment batch", "Remark", "Payable USD", "Deduction reason", "Payment method"])
+    ws.append(
+        [
+            "Notice No",
+            "Insured",
+            "Patient",
+            "Birth date",
+            "Sex",
+            "Age",
+            "Policy type",
+            "Policy no",
+            "Diagnosis",
+            "Claim code",
+            "Contact",
+            "Admit",
+            "Discharge",
+            "Amount USD",
+            "Status",
+            "Payment date",
+            "Amount paid USD",
+            "Payment reference",
+            "Reject reason",
+            "Record created",
+            "Document batch",
+            "Payment batch",
+            "Remark",
+            "Payable USD",
+            "Deduction reason",
+            "Payment method",
+        ]
+    )
     for r in rows:
-        ws.append([csv_safe(v) if isinstance(v, str) else v for v in (
-            r["claim_no"], r["insured_name"], r["patient_name"], r["birth_date"] or "", r["gender"], r["age"], r["policy_type"] or "", r["policy_no"] or "", r["diagnosis"],
-            r["claim_type"], r["contact_number"], r["admit_date"], r["discharge_date"] or "", r["amount_cents"] / 100, STATUS_LABEL.get(r["status"], r["status"]),
-            r["pay_date"] or "", (r["pay_amount_cents"] / 100) if r["pay_amount_cents"] is not None else "", r["pay_ref"] or "", r["reject_reason"] or "", r["created_at"],
-            r["doc_batch"] or "", r["pay_batch"] or "", r["remark"] or "",
-            (r["payable_cents"] / 100) if r["payable_cents"] is not None else "", r["deduct_reason"] or "", r["pay_method"] or "")])
+        ws.append(
+            [
+                csv_safe(v) if isinstance(v, str) else v
+                for v in (
+                    r["claim_no"],
+                    r["insured_name"],
+                    r["patient_name"],
+                    r["birth_date"] or "",
+                    r["gender"],
+                    r["age"],
+                    r["policy_type"] or "",
+                    r["policy_no"] or "",
+                    r["diagnosis"],
+                    r["claim_type"],
+                    r["contact_number"],
+                    r["admit_date"],
+                    r["discharge_date"] or "",
+                    r["amount_cents"] / 100,
+                    STATUS_LABEL.get(r["status"], r["status"]),
+                    r["pay_date"] or "",
+                    (r["pay_amount_cents"] / 100) if r["pay_amount_cents"] is not None else "",
+                    r["pay_ref"] or "",
+                    r["reject_reason"] or "",
+                    r["created_at"],
+                    r["doc_batch"] or "",
+                    r["pay_batch"] or "",
+                    r["remark"] or "",
+                    (r["payable_cents"] / 100) if r["payable_cents"] is not None else "",
+                    r["deduct_reason"] or "",
+                    r["pay_method"] or "",
+                )
+            ]
+        )
     for col in (14, 17, 24):
         for r in ws.iter_rows(min_row=2, min_col=col, max_col=col):
             r[0].number_format = "#,##0.00"
@@ -558,17 +856,29 @@ def analysis_xlsx():
     ws.auto_filter.ref = ws.dimensions
     out = io.BytesIO()
     wb.save(out)
-    audit("analysis.export", detail="%s %s (%s) %s" % (scope["kind"], scope["value"], scope["basis"], ",".join(scope["statuses"]) or "all statuses"))
+    audit(
+        "analysis.export",
+        detail="%s %s (%s) %s"
+        % (scope["kind"], scope["value"], scope["basis"], ",".join(scope["statuses"]) or "all statuses"),
+    )
     get_db().commit()
-    return Response(out.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": "attachment; filename=pccms_analysis_%s.xlsx" % today()})
+    return Response(
+        out.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=pccms_analysis_%s.xlsx" % today()},
+    )
 
 
 # ------------------------------------------------------------ messages from the Medical Claims Officer
 @bp.route("/notifications")
 def notifications():
-    pg = paginate(q("SELECT COUNT(*) n FROM clinic_notifications WHERE clinic_id=?", (cid(),), one=True)["n"], page_arg(), 25)
-    rows = q("SELECT * FROM clinic_notifications WHERE clinic_id=? ORDER BY id DESC LIMIT ? OFFSET ?", (cid(), pg["per_page"], pg["offset"]))
+    pg = paginate(
+        q("SELECT COUNT(*) n FROM clinic_notifications WHERE clinic_id=?", (cid(),), one=True)["n"], page_arg(), 25
+    )
+    rows = q(
+        "SELECT * FROM clinic_notifications WHERE clinic_id=? ORDER BY id DESC LIMIT ? OFFSET ?",
+        (cid(), pg["per_page"], pg["offset"]),
+    )
     return render_template("clinic/notifications.html", rows=rows, pg=pg, args=request.args)
 
 

@@ -1,0 +1,22 @@
+# Formatter / linter settings (not a package build file).
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["venv", "instance"]
+
+[tool.ruff.lint]
+# E/F = pycodestyle + pyflakes errors, I = import sorting
+select = ["E", "F", "I"]
+ignore = ["E501"]  # long lines: the formatter handles what it can
+
+[tool.djlint]
+profile = "jinja"
+indent = 2
+max_line_length = 120
+max_attribute_length = 200
+format_attribute_template_tags = false
+extension = "html"
+exclude = "venv,instance,node_modules"
+# H006 img height/width, H013 img alt, H021 inline style, H030/H031 meta description/keywords
+ignore = "H006,H021,H030"

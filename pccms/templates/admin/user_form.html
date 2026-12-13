@@ -1,28 +1,53 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field with context %}
-{% block title %}{{ t('edit_user') if edit else t('add_user') }}{% endblock %}
+{% block title %}{{ t("edit_user") if edit else t('add_user') }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>{{ t('edit_user') if edit else t('add_user') }}</h1></div>
-<form method="post" novalidate>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <section class="form-sec"><h3>{{ t('sec_access') }}</h3><div class="body">
-    {% if edit %}
-    <div class="field"><label>{{ t('role') }}</label><div><strong>{{ t('role_' ~ f.role) }}</strong>{% if u.clinic_name %} · {{ u.clinic_code }} {{ u.clinic_name }}{% endif %}</div></div>
-    {% else %}
-    <div class="field {{ 'err' if errs.role }}"><label for="role">{{ t('role') }}</label><select id="role" name="role">{% for r in ('claims_officer','finance','clinic_admin','system_admin') %}<option value="{{ r }}" {{ 'selected' if f.role == r }}>{{ t('role_' ~ r) }}</option>{% endfor %}</select></div>
-    <div class="field {{ 'err' if errs.clinic_id }}"><label for="clinic_id">{{ t('clinic') }} ({{ t('role_clinic_admin') }})</label><select id="clinic_id" name="clinic_id"><option value="">—</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if f.clinic_id == c.id|string }}>{{ c.clinic_code }} · {{ c.clinic_name }}</option>{% endfor %}</select>{% if errs.clinic_id %}<div class="msg">{{ t(errs.clinic_id) }}</div>{% endif %}</div>
-    {% endif %}
-    {{ field('username','primary_username',f,errs,attrs='autocomplete="off" pattern="[A-Za-z0-9._-]{3,32}"') }}
-    {{ field('email','email',f,errs,type='email') }}
-    {% if not edit %}
-    <div class="field"><label>{{ t('pw_mode') }}</label>
-      <label class="check"><input type="radio" name="pw_mode" value="auto" {{ 'checked' if f.pw_mode == 'auto' }}> {{ t('pw_auto') }}</label>
-      <label class="check"><input type="radio" name="pw_mode" value="manual" {{ 'checked' if f.pw_mode != 'auto' }}> {{ t('pw_manual') }}</label></div>
-    <div class="field {{ 'err' if errs.password }}"><label for="password">{{ t('pw_initial') }}</label><input id="password" name="password" type="text" autocomplete="off" value="" placeholder="••••••••" maxlength="128">{% if errs.password %}<div class="msg">{{ t(errs.password) }}</div>{% endif %}</div>
-    <div class="full"><label class="check"><input type="checkbox" name="force_change" value="1" checked> {{ t('force_change') }}</label>
-      <label class="check"><input type="checkbox" name="welcome" value="1" checked> {{ t('welcome_notify') }}</label></div>
-    {% endif %}
-  </div></section>
-  <p><button class="btn primary">{{ t('save') }}</button> <a class="btn" href="{{ url_for('admin.users') }}">{{ t('cancel') }}</a></p>
-</form>
+  <div class="pagehead">
+    <h1>{{ t("edit_user") if edit else t('add_user') }}</h1>
+  </div>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="form-sec">
+      <h3>{{ t("sec_access") }}</h3>
+      <div class="body">
+        {% if edit %}
+          <div class="field"><label>{{ t("role") }}</label><div><strong>{{ t('role_' ~ f.role) }}</strong>{% if u.clinic_name %} · {{ u.clinic_code }} {{ u.clinic_name }}{% endif %}</div></div>
+        {% else %}
+          <div class="field {{ 'err' if errs.role }}"><label for="role">{{ t("role") }}</label><select id="role" name="role">{% for r in ('claims_officer','finance','clinic_admin','system_admin') %}<option value="{{ r }}" {{ 'selected' if f.role == r }}>{{ t('role_' ~ r) }}</option>{% endfor %}</select></div>
+          <div class="field {{ 'err' if errs.clinic_id }}"><label for="clinic_id">{{ t("clinic") }} ({{ t("role_clinic_admin") }})</label><select id="clinic_id" name="clinic_id"><option value="">—</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if f.clinic_id == c.id|string }}>{{ c.clinic_code }} · {{ c.clinic_name }}</option>{% endfor %}</select>{% if errs.clinic_id %}<div class="msg">{{ t(errs.clinic_id) }}</div>{% endif %}</div>
+        {% endif %}
+        {{ field('username','primary_username',f,errs,attrs='autocomplete="off" pattern="[A-Za-z0-9._-]{3,32}"') }}
+        {{ field('email','email',f,errs,type='email') }}
+        {% if not edit %}
+          <div class="field">
+            <label>{{ t("pw_mode") }}</label>
+            <label class="check">
+              <input type="radio" name="pw_mode" value="auto" {{ 'checked' if f.pw_mode == 'auto' }}> {{ t("pw_auto") }}
+            </label>
+            <label class="check">
+              <input type="radio"
+                     name="pw_mode"
+                     value="manual"
+                     {{ 'checked' if f.pw_mode != 'auto' }}> {{ t("pw_manual") }}
+            </label>
+          </div>
+          <div class="field {{ 'err' if errs.password }}"><label for="password">{{ t("pw_initial") }}</label><input id="password" name="password" type="text" autocomplete="off" value="" placeholder="••••••••" maxlength="128">{% if errs.password %}<div class="msg">{{ t(errs.password) }}</div>{% endif %}</div>
+          <div class="full">
+            <label class="check">
+              <input type="checkbox" name="force_change" value="1" checked>
+              {{ t("force_change") }}
+            </label>
+            <label class="check">
+              <input type="checkbox" name="welcome" value="1" checked>
+              {{ t("welcome_notify") }}
+            </label>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+    <p>
+      <button class="btn primary">{{ t("save") }}</button>
+      <a class="btn" href="{{ url_for('admin.users') }}">{{ t("cancel") }}</a>
+    </p>
+  </form>
 {% endblock %}

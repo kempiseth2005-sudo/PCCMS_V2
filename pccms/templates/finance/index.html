@@ -1,46 +1,104 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pager, pill, sort_th with context %}
-{% block title %}{{ t('nav_finance_todo') if view == 'todo' else t('nav_finance_done') }}{% endblock %}
+{% block title %}{{ t("nav_finance_todo") if view == 'todo' else t('nav_finance_done') }}{% endblock %}
 {% block content %}
-{% set qs = request.query_string.decode() %}
-<div class="pagehead"><div><h1>{{ t('nav_finance_todo') if view == 'todo' else t('nav_finance_done') }}</h1>
-  <div class="muted">{{ pg.total }} {{ t('records') }} · {{ t('total') }} {{ money(total_cents) }}</div></div>
-  <div>{% if view == 'done' %}<a class="btn" href="{{ url_for('finance.export_csv') }}?{{ qs }}">⬇ {{ t('export_csv') }}</a>{% endif %}</div></div>
-<form class="filters" method="get">
-  <input type="hidden" name="view" value="{{ view }}">
-  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ s }}" placeholder="{{ t('finance_search') }}"></div>
-  <div><label>{{ t('clinic') }}</label><select name="clinic"><option value="">{{ t('all') }}</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if args.get('clinic') == c.id|string }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
-  {% if view == 'done' %}
-  <div><label>{{ t('pay_method') }}</label><select name="method"><option value="">{{ t('all') }}</option>{% for m in methods %}<option value="{{ m }}" {{ 'selected' if args.get('method') == m }}>{{ t('method_' ~ m) }}</option>{% endfor %}</select></div>
-  <div><label>{{ t('from') }}</label><input type="date" name="from" value="{{ args.get('from','') }}"></div>
-  <div><label>{{ t('to') }}</label><input type="date" name="to" value="{{ args.get('to','') }}"></div>
+  {% set qs = request.query_string.decode() %}
+  <div class="pagehead">
+    <div>
+      <h1>{{ t("nav_finance_todo") if view == 'todo' else t('nav_finance_done') }}</h1>
+      <div class="muted">{{ pg.total }} {{ t("records") }} · {{ t("total") }} {{ money(total_cents) }}</div>
+    </div>
+    <div>{% if view == "done" %}<a class="btn"
+                                   href="{{ url_for('finance.export_csv') }}?{{ qs }}">⬇ {{ t("export_csv") }}</a>{% endif %}</div></div>
+  <form class="filters" method="get">
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="grow">
+      <label>{{ t("search") }}</label><input name="s" value="{{ s }}" placeholder="{{ t('finance_search') }}">
+    </div>
+    <div><label>{{ t("clinic") }}</label><select name="clinic"><option value="">{{ t("all") }}</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if args.get("clinic") == c.id|string }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
+    {% if view == "done" %}
+      <div><label>{{ t("pay_method") }}</label><select name="method"><option value="">{{ t("all") }}</option>{% for m in methods %}<option value="{{ m }}" {{ 'selected' if args.get("method") == m }}>{{ t('method_' ~ m) }}</option>{% endfor %}</select></div>
+      <div>
+        <label>{{ t("from") }}</label><input type="date" name="from" value="{{ args.get('from', '') }}">
+      </div>
+      <div>
+        <label>{{ t("to") }}</label><input type="date" name="to" value="{{ args.get('to', '') }}">
+      </div>
+    {% endif %}
+    <button class="btn primary">{{ t("filter") }}</button><a class="btn"
+                                                             href="{{ url_for('finance.index', view=view) }}">{{ t("reset") }}</a>
+  </form>
+  {% if view == "todo" %}
+    <form method="post"
+          action="{{ url_for('finance.settle') }}"
+          id="review-form"
+          data-l-add="{{ t('add') }}"
+          data-l-added="✔ {{ t('added') }}"
+          data-l-remove="{{ t('remove') }}"
+          data-l-add-all="{{ t('add_all') }}"
+          data-l-remove-all="{{ t('remove_all') }}"
+          data-l-empty="{{ t('basket_empty') }}"
+          data-l-no-label="{{ t('claim_no') }}"
+          data-l-who-label="{{ t('clinic') }}"
+          data-l-amount-label="{{ t('amount') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="reviewbar">
+        <div>
+          <strong>{{ t("act_settle") }}</strong>
+          <div class="muted">{{ t("settle_hint") }}</div>
+        </div>
+        <div class="field">
+          <label for="sd">{{ t("settle_date") }}</label><input id="sd"
+                                                               type="date"
+                                                               name="settle_date"
+                                                               value="{{ today }}"
+                                                               max="{{ today }}">
+        </div>
+        <div class="field"><label for="pm">{{ t("pay_method") }}</label><select id="pm" name="method">{% for m in methods %}<option value="{{ m }}">{{ t('method_' ~ m) }}</option>{% endfor %}</select></div>
+        <div class="field">
+          <label for="pr">{{ t("pay_ref_finance") }}</label><input id="pr"
+                                                                   name="pay_ref"
+                                                                   maxlength="60"
+                                                                   placeholder="{{ t('pay_ref_example') }}">
+        </div>
+        <div>
+          <button class="btn primary" formnovalidate>✔ {{ t("act_settle") }}</button>
+        </div>
+      </div>
+      <div class="card" style="margin:0 0 1rem">
+        <h3 style="margin:0 0 .4rem">{{ t("selected_list") }}</h3>
+        <div id="basket" class="tablewrap"></div>
+        <div style="margin-top:.5rem"><strong>{{ t("selected") }}: <span id="sel-count">0</span></strong> · {{ t("total") }}: <strong id="sel-total">$0.00</strong></div>
+      </div>
   {% endif %}
-  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('finance.index', view=view) }}">{{ t('reset') }}</a>
-</form>
-{% if view == 'todo' %}
-<form method="post" action="{{ url_for('finance.settle') }}" id="review-form" data-l-add="{{ t('add') }}" data-l-added="✔ {{ t('added') }}" data-l-remove="{{ t('remove') }}" data-l-add-all="{{ t('add_all') }}" data-l-remove-all="{{ t('remove_all') }}" data-l-empty="{{ t('basket_empty') }}" data-l-no-label="{{ t('claim_no') }}" data-l-who-label="{{ t('clinic') }}" data-l-amount-label="{{ t('amount') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<div class="reviewbar">
-  <div><strong>{{ t('act_settle') }}</strong><div class="muted">{{ t('settle_hint') }}</div></div>
-  <div class="field"><label for="sd">{{ t('settle_date') }}</label><input id="sd" type="date" name="settle_date" value="{{ today }}" max="{{ today }}"></div>
-  <div class="field"><label for="pm">{{ t('pay_method') }}</label><select id="pm" name="method">{% for m in methods %}<option value="{{ m }}">{{ t('method_' ~ m) }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="pr">{{ t('pay_ref_finance') }}</label><input id="pr" name="pay_ref" maxlength="60" placeholder="{{ t('pay_ref_example') }}"></div>
-  <div><button class="btn primary" formnovalidate>✔ {{ t('act_settle') }}</button></div>
-</div>
-<div class="card" style="margin:0 0 1rem"><h3 style="margin:0 0 .4rem">{{ t('selected_list') }}</h3><div id="basket" class="tablewrap"></div><div style="margin-top:.5rem"><strong>{{ t('selected') }}: <span id="sel-count">0</span></strong> · {{ t('total') }}: <strong id="sel-total">$0.00</strong></div></div>
-{% endif %}
-<div class="tablewrap"><table>
-  <thead><tr>{% if view == 'todo' %}<th><button type="button" class="btn sm" id="add-all">{{ t('add_all') }}</button></th>{% endif %}
-    {{ sort_th(t('claim_no'), 'claim_no', sort, dir, 'finance.index', args) }}{{ sort_th(t('clinic'), 'clinic', sort, dir, 'finance.index', args) }}<th>{{ t('bank_account') }}</th>
-    {{ sort_th(t('payable_amount'), 'amount', sort, dir, 'finance.index', args, 'num') }}
-    {% if view == 'done' %}{{ sort_th(t('settle_date'), 'date', sort, dir, 'finance.index', args) }}<th>{{ t('pay_method') }}</th><th>{{ t('pay_ref') }}</th><th>{{ t('status') }}</th>{% endif %}</tr></thead>
-  <tbody>{% for r in rows %}<tr>
-    {% if view == 'todo' %}<td><input type="checkbox" name="claim_id" value="{{ r.id }}" data-amount="{{ r.payable_cents if r.payable_cents is not none else r.amount_cents }}" data-no="{{ r.claim_no }}" data-who="{{ r.clinic_name }}" hidden><button type="button" class="btn sm primary add-btn" data-add aria-pressed="false">{{ t('add') }}</button></td>{% endif %}
-    <td class="nowrap">{{ r.claim_no }}</td><td>{{ r.clinic_code }} · {{ r.clinic_name }}</td>
-    <td>{{ r.bank_name }}<div class="muted sm">{{ r.bank_account_name }} · {{ r.bank_account_number }}</div></td>
-    <td class="num">{{ money(r.pay_amount_cents if r.pay_amount_cents is not none else (r.payable_cents if r.payable_cents is not none else r.amount_cents)) }}{% if r.payable_cents is not none and r.payable_cents != r.amount_cents %}<div class="muted sm">{{ t('billed_amount') }} {{ money(r.amount_cents) }}</div>{% endif %}</td>
-    {% if view == 'done' %}<td class="nowrap">{{ fdate(r.pay_date) }}</td><td>{{ t('method_' ~ r.pay_method) if r.pay_method else '—' }}</td><td>{{ r.pay_ref or '—' }}</td><td>{{ pill(r.status) }}</td>{% endif %}
-  </tr>{% else %}<tr><td colspan="9" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
-{% if view == 'todo' %}</form>{% endif %}
-{{ pager(pg, 'finance.index', args) }}
+  <div class="tablewrap">
+    <table>
+      <thead><tr>{% if view == "todo" %}<th><button type="button"
+                                                    class="btn sm"
+                                                    id="add-all">{{ t("add_all") }}</button></th>{% endif %}
+        {{ sort_th(t('claim_no'), 'claim_no', sort, dir, 'finance.index', args) }}{{ sort_th(t('clinic'), 'clinic', sort, dir, 'finance.index', args) }}
+        <th>{{ t("bank_account") }}</th>
+        {{ sort_th(t('payable_amount'), 'amount', sort, dir, 'finance.index', args, 'num') }}
+      {% if view == "done" %}{{ sort_th(t('settle_date'), 'date', sort, dir, 'finance.index', args) }}<th>{{ t("pay_method") }}</th><th>{{ t("pay_ref") }}</th><th>{{ t("status") }}</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            {% if view == "todo" %}<td><input type="checkbox"
+                                              name="claim_id"
+                                              value="{{ r.id }}"
+                                              data-amount="{{ r.payable_cents if r.payable_cents is not none else r.amount_cents }}"
+                                              data-no="{{ r.claim_no }}"
+                                              data-who="{{ r.clinic_name }}"
+                                              hidden><button type="button" class="btn sm primary add-btn" data-add aria-pressed="false">{{ t("add") }}</button></td>{% endif %}
+            <td class="nowrap">{{ r.claim_no }}</td>
+            <td>{{ r.clinic_code }} · {{ r.clinic_name }}</td>
+            <td>
+              {{ r.bank_name }}
+              <div class="muted sm">{{ r.bank_account_name }} · {{ r.bank_account_number }}</div>
+            </td>
+            <td class="num">{{ money(r.pay_amount_cents if r.pay_amount_cents is not none else (r.payable_cents if r.payable_cents is not none else r.amount_cents)) }}{% if r.payable_cents is not none and r.payable_cents != r.amount_cents %}<div class="muted sm">{{ t("billed_amount") }} {{ money(r.amount_cents) }}</div>{% endif %}</td>
+            {% if view == "done" %}<td class="nowrap">{{ fdate(r.pay_date) }}</td><td>{{ t('method_' ~ r.pay_method) if r.pay_method else '—' }}</td><td>{{ r.pay_ref or '—' }}</td><td>{{ pill(r.status) }}</td>{% endif %}
+          </tr>{% else %}<tr><td colspan="9" class="empty">{{ t("none") }}</td></tr>{% endfor %}</tbody></table></div>
+        {% if view == "todo" %}</form>{% endif %}
+        {{ pager(pg, 'finance.index', args) }}
 {% endblock %}

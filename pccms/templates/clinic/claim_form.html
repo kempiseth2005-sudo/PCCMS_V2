@@ -1,38 +1,69 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field with context %}
-{% block title %}{{ t('edit_record') if edit else t('new_record') }}{% endblock %}
+{% block title %}{{ t("edit_record") if edit else t('new_record') }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>{{ t('edit_record') if edit else t('new_record') }}{% if edit %} <span class="muted">{{ claim.claim_no }}</span>{% endif %}</h1></div>
-{% if not edit and picked %}
-<div class="card"><h3>{{ t('selected_patient') }}</h3><table>
-  {% for label, val in picked.rows %}<tr><th style="width:38%">{{ t(label) }}</th><td>{{ fdate(val) if label == 'birth_date' else (t('rel_' ~ val) if label == 'relationship' else val) }}</td></tr>{% endfor %}</table>
-  <p><a href="{{ url_for('clinic.tracking') }}">{{ t('change_patient') }}</a></p></div>
-<div class="flash ok" role="status">✔ {{ t('card_verified') }}</div>
-{% endif %}
-{% if edit %}
-<div class="card"><h3>{{ t('selected_patient') }}</h3><table>
-  {% for label, val in [('patient_name', claim.patient_name), ('birth_date', fdate(claim.birth_date) if claim.birth_date else '—'), ('insured_name', claim.insured_name), ('policy_no', '••••' + (claim.policy_no or '')[-4:])] %}
-  <tr><th style="width:38%">{{ t(label) }}</th><td>{{ val }}</td></tr>{% endfor %}</table></div>
-{% endif %}
-<form method="post" enctype="multipart/form-data" novalidate class="form-sec" id="rec" data-once >
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="verification_id" id="verification_id" value="{{ ver_id }}">
-  <h3>{{ t('claim_details') }}</h3>
-  <div class="body">
-    {{ field('diagnosis','diagnosis',f,errs) }}
-    <div class="field {{ 'err' if errs.claim_type }}"><label class="req" for="claim_type">{{ t('claim_code') }}</label>
-      <input id="claim_type" name="claim_type" list="type-list" value="{{ f.get('claim_type','') }}" placeholder="{{ t('select_or_type') }}" required>
-      <datalist id="type-list">{% for c in CLAIM_TYPES %}<option value="{{ c }}">{% endfor %}</datalist>
-      {% if errs.claim_type %}<div class="errmsg">{{ t(errs.claim_type) }}</div>{% endif %}</div>
-    {{ field('contact_number','contact_number',f,errs,type='tel') }}
-    {{ field('amount','amount',f,errs,attrs='inputmode="decimal" placeholder="0.00"') }}
-    {% set mx = period[1] if (period and period[1] < today) else today %}{{ field('admit_date','admit_date',f,errs,type='date',attrs=('min="' ~ period[0] ~ '" max="' ~ mx ~ '" data-period-msg="' ~ t('admit_outside_period') ~ ' (' ~ period[0] ~ ' → ' ~ period[1] ~ ')"') if period else 'max="' ~ today ~ '"') }}
-    {{ field('discharge_date','discharge_date',f,errs,type='date',required=False) }}
-    <div class="field full"><label for="remark">{{ t('remark') }}</label><textarea id="remark" name="remark" rows="2" maxlength="1000">{{ f.get('remark') or '' }}</textarea></div>
-    <div class="field full"><label for="files">{{ t('files') }}</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,image/*"><div class="hint">{{ t('upload_hint') }}</div>
-      {% for fl in files %}<div class="hint filerow">📎 {{ fl.original_name }} <button type="submit" form="del-{{ fl.id }}" class="btn sm danger" formnovalidate>{{ t('remove') }}</button></div>{% endfor %}</div>
-  </div>
-  <div style="padding:0 1rem 1rem"><a class="btn" href="{{ url_for('clinic.patients') }}">{{ t('cancel') }}</a> <button class="btn primary">{{ t('save') }}</button></div>
-</form>
-{% for fl in files %}<form id="del-{{ fl.id }}" method="post" action="{{ url_for('clinic.file_delete', file_id=fl.id) }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>{% endfor %}
+  <div class="pagehead"><h1>{{ t("edit_record") if edit else t('new_record') }}{% if edit %} <span class="muted">{{ claim.claim_no }}</span>{% endif %}</h1></div>
+  {% if not edit and picked %}
+    <div class="card">
+      <h3>{{ t("selected_patient") }}</h3>
+      <table>
+      {% for label, val in picked.rows %}<tr><th style="width:38%">{{ t(label) }}</th><td>{{ fdate(val) if label == 'birth_date' else (t('rel_' ~ val) if label == 'relationship' else val) }}</td></tr>{% endfor %}</table>
+      <p><a href="{{ url_for('clinic.tracking') }}">{{ t("change_patient") }}</a></p>
+    </div>
+    <div class="flash ok" role="status">✔ {{ t("card_verified") }}</div>
+  {% endif %}
+  {% if edit %}
+    <div class="card">
+      <h3>{{ t("selected_patient") }}</h3>
+      <table>
+        {% for label, val in [('patient_name', claim.patient_name), ('birth_date', fdate(claim.birth_date) if claim.birth_date else '—'), ('insured_name', claim.insured_name), ('policy_no', '••••' + (claim.policy_no or '')[-4:])] %}
+          <tr><th style="width:38%">{{ t(label) }}</th><td>{{ val }}</td></tr>{% endfor %}</table></div>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" novalidate class="form-sec" id="rec" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="verification_id" id="verification_id" value="{{ ver_id }}">
+    <h3>{{ t("claim_details") }}</h3>
+    <div class="body">
+      {{ field('diagnosis','diagnosis',f,errs) }}
+      <div class="field {{ 'err' if errs.claim_type }}">
+        <label class="req" for="claim_type">{{ t("claim_code") }}</label>
+        <input id="claim_type"
+               name="claim_type"
+               list="type-list"
+               value="{{ f.get('claim_type', '') }}"
+               placeholder="{{ t('select_or_type') }}"
+               required>
+        <datalist id="type-list">
+          {% for c in CLAIM_TYPES %}<option value="{{ c }}">{% endfor %}
+        </datalist>
+        {% if errs.claim_type %}<div class="errmsg">{{ t(errs.claim_type) }}</div>{% endif %}</div>
+      {{ field('contact_number','contact_number',f,errs,type='tel') }}
+      {{ field('amount','amount',f,errs,attrs='inputmode="decimal" placeholder="0.00"') }}
+      {% set mx = period[1] if (period and period[1] < today) else today %}{{ field('admit_date','admit_date',f,errs,type='date',attrs=('min="' ~ period[0] ~ '" max="' ~ mx ~ '" data-period-msg="' ~ t("admit_outside_period") ~ ' (' ~ period[0] ~ ' → ' ~ period[1] ~ ')"') if period else 'max="' ~ today ~ '"') }}
+      {{ field('discharge_date','discharge_date',f,errs,type='date',required=False) }}
+      <div class="field full">
+        <label for="remark">{{ t("remark") }}</label><textarea id="remark"
+                                                               name="remark"
+                                                               rows="2"
+                                                               maxlength="1000">{{ f.get('remark') or '' }}</textarea>
+      </div>
+      <div class="field full">
+        <label for="files">{{ t("files") }}</label><input id="files"
+                                                          type="file"
+                                                          name="files"
+                                                          multiple
+                                                          accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,image/*">
+        <div class="hint">{{ t("upload_hint") }}</div>
+        {% for fl in files %}<div class="hint filerow">📎 {{ fl.original_name }} <button type="submit" form="del-{{ fl.id }}" class="btn sm danger" formnovalidate>{{ t("remove") }}</button></div>{% endfor %}</div>
+    </div>
+    <div style="padding:0 1rem 1rem">
+      <a class="btn" href="{{ url_for('clinic.patients') }}">{{ t("cancel") }}</a>
+      <button class="btn primary">{{ t("save") }}</button>
+    </div>
+  </form>
+  {% for fl in files %}
+    <form id="del-{{ fl.id }}" method="post" action="{{ url_for('clinic.file_delete', file_id=fl.id) }}" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+  {% endfor %}
 {% endblock %}

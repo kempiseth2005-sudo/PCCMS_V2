@@ -1,39 +1,121 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pager, pill, sort_th with context %}
-{% block title %}{{ t('patient_info') }}{% endblock %}
+{% block title %}{{ t("patient_info") }}{% endblock %}
 {% block content %}
-{% set qs = request.query_string.decode() %}
-<div class="pagehead"><div><h1>{{ t('patient_info') }}</h1><div class="muted">{{ pg.total }} {{ t('records') }} · {{ t('total') }} {{ money(total_cents) }}</div></div>
-  <div><a class="btn" target="_blank" href="{{ url_for('officer.patients_print') }}?{{ qs }}">🖨 {{ t('print_list') }}</a> <a class="btn" href="{{ url_for('officer.patients_csv') }}?{{ qs }}">⬇ {{ t('export_csv') }}</a></div></div>
-<form class="filters" method="get">
-  {% if args.get('sort') %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">{% endif %}
-  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ args.get('s','') }}" placeholder="{{ t('search_patient') }}"></div>
-  <div><label>{{ t('clinic') }}</label><select name="clinic"><option value="">{{ t('all') }}</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if args.get('clinic') == c.id|string }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
-  <div><label>{{ t('status') }}</label><select name="status"><option value="">{{ t('all') }}</option>{% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if args.get('status') == s }}>{{ t(s) }}</option>{% endfor %}</select></div>
-  <div><label>{{ t('claim_code') }}</label><select name="type"><option value="">{{ t('all') }}</option>{% for s in CLAIM_TYPES %}<option {{ 'selected' if args.get('type') == s }}>{{ s }}</option>{% endfor %}</select></div>
-  <div><label>{{ t('from') }}</label><input type="date" name="from" value="{{ args.get('from','') }}"></div>
-  <div><label>{{ t('to') }}</label><input type="date" name="to" value="{{ args.get('to','') }}"></div>
-  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('officer.patients') }}">{{ t('reset') }}</a>
-</form>
-<form method="post" action="{{ url_for('officer.review') }}" id="review-form" data-l-add="{{ t('add') }}" data-l-added="✔ {{ t('added') }}" data-l-remove="{{ t('remove') }}" data-l-add-all="{{ t('add_all') }}" data-l-remove-all="{{ t('remove_all') }}" data-l-empty="{{ t('basket_empty') }}" data-l-no-label="{{ t('claim_no') }}" data-l-who-label="{{ t('clinic') }}" data-l-amount-label="{{ t('amount') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-<div class="reviewbar">
-  <div><strong>{{ t('officer_action') }}</strong><div class="muted">{{ t('bulk_hint2') }}</div></div>
-  <div><button class="btn primary" name="action" value="received" formnovalidate>✔ {{ t('act_received') }}</button><div class="muted sm">{{ t('Send') }} → {{ t('Received') }}</div></div>
-  <div><button class="btn primary" name="action" value="to_acc" formnovalidate>✔ {{ t('act_to_acc') }}</button><div class="muted sm">{{ t('Received') }} → {{ t('BringToAcc') }}</div></div>
-  <div><button class="btn primary" name="action" value="from_finance" formnovalidate>✔ {{ t('act_from_finance') }}</button><div class="muted sm">{{ t('Settle') }} → {{ t('BringFromFinance') }}</div></div>
-  <div class="field"><label for="b-reason">{{ t('reject_reason') }}</label><input id="b-reason" name="reason" maxlength="300"></div>
-  <div><button class="btn danger" name="action" value="reject" formnovalidate>✖ {{ t('act_reject') }}</button></div>
-</div>
-<div class="card" style="margin:0 0 1rem"><h3 style="margin:0 0 .4rem">{{ t('selected_list') }}</h3><div id="basket" class="tablewrap"></div><div style="margin-top:.5rem"><strong>{{ t('selected') }}: <span id="sel-count">0</span></strong> · {{ t('total') }}: <strong id="sel-total">$0.00</strong></div></div>
-<div class="tablewrap"><table>
-  <thead><tr><th><button type="button" class="btn sm" id="add-all">{{ t('add_all') }}</button></th>{{ sort_th(t('claim_no'), 'claim_no', sort, dir, 'officer.patients', args) }}{{ sort_th(t('clinic'), 'clinic', sort, dir, 'officer.patients', args) }}<th>{{ t('insured_name') }}</th>{{ sort_th(t('patient_name'), 'patient', sort, dir, 'officer.patients', args) }}<th>{{ t('birth_date') }}</th><th>{{ t('sex') }}/{{ t('age') }}</th><th>{{ t('diagnosis') }}</th><th>{{ t('claim_code') }}</th>{{ sort_th(t('admit_date'), 'admit', sort, dir, 'officer.patients', args) }}{{ sort_th(t('amount'), 'amount', sort, dir, 'officer.patients', args, 'num') }}{{ sort_th(t('status'), 'status', sort, dir, 'officer.patients', args) }}<th>{{ t('files') }}</th></tr></thead>
-  <tbody>{% for r in rows %}<tr>
-    <td>{% if r.status in ('Send', 'Received', 'Settle') %}<input type="checkbox" name="claim_id" value="{{ r.id }}" data-amount="{{ r.amount_cents }}" data-no="{{ r.claim_no }}" data-who="{{ r.clinic_name }}" hidden><button type="button" class="btn sm primary add-btn" data-add aria-pressed="false">{{ t('add') }}</button>{% endif %}</td>
-    <td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.clinic_name }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td class="nowrap">{{ fdate(r.birth_date) if r.birth_date else '—' }}</td>
-    <td>{{ t(r.gender) }}, {{ r.age }}</td><td>{{ r.diagnosis }}</td><td>{{ r.claim_type }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td>
-    <td>{% if r.n_files %}<a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">📎 {{ r.n_files }}</a>{% else %}—{% endif %}</td>
-  </tr>{% else %}<tr><td colspan="13" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
-</form>
-{{ pager(pg, 'officer.patients', args) }}
+  {% set qs = request.query_string.decode() %}
+  <div class="pagehead">
+    <div>
+      <h1>{{ t("patient_info") }}</h1>
+      <div class="muted">{{ pg.total }} {{ t("records") }} · {{ t("total") }} {{ money(total_cents) }}</div>
+    </div>
+    <div><a class="btn" target="_blank" href="{{ url_for('officer.patients_print') }}?{{ qs }}">🖨 {{ t("print_list") }}</a> <a class="btn" href="{{ url_for('officer.patients_csv') }}?{{ qs }}">⬇ {{ t("export_csv") }}</a></div>
+  </div>
+  <form class="filters" method="get">
+    {% if args.get("sort") %}
+      <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">
+    {% endif %}
+    <div class="grow">
+      <label>{{ t("search") }}</label><input name="s"
+                                             value="{{ args.get('s', '') }}"
+                                             placeholder="{{ t('search_patient') }}">
+    </div>
+    <div><label>{{ t("clinic") }}</label><select name="clinic"><option value="">{{ t("all") }}</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if args.get("clinic") == c.id|string }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
+    <div><label>{{ t("status") }}</label><select name="status"><option value="">{{ t("all") }}</option>{% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if args.get("status") == s }}>{{ t(s) }}</option>{% endfor %}</select></div>
+    <div><label>{{ t("claim_code") }}</label><select name="type"><option value="">{{ t("all") }}</option>{% for s in CLAIM_TYPES %}<option {{ 'selected' if args.get("type") == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div>
+      <label>{{ t("from") }}</label><input type="date" name="from" value="{{ args.get('from', '') }}">
+    </div>
+    <div>
+      <label>{{ t("to") }}</label><input type="date" name="to" value="{{ args.get('to', '') }}">
+    </div>
+    <button class="btn primary">{{ t("filter") }}</button><a class="btn"
+                                                             href="{{ url_for('officer.patients') }}">{{ t("reset") }}</a>
+  </form>
+  <form method="post"
+        action="{{ url_for('officer.review') }}"
+        id="review-form"
+        data-l-add="{{ t('add') }}"
+        data-l-added="✔ {{ t('added') }}"
+        data-l-remove="{{ t('remove') }}"
+        data-l-add-all="{{ t('add_all') }}"
+        data-l-remove-all="{{ t('remove_all') }}"
+        data-l-empty="{{ t('basket_empty') }}"
+        data-l-no-label="{{ t('claim_no') }}"
+        data-l-who-label="{{ t('clinic') }}"
+        data-l-amount-label="{{ t('amount') }}">
+    <input type="hidden"
+           name="csrf_token"
+           value="{{ csrf_token() }}"><input type="hidden"
+                                             name="next"
+                                             value="{{ request.full_path.rstrip('?') }}">
+    <div class="reviewbar">
+      <div>
+        <strong>{{ t("officer_action") }}</strong>
+        <div class="muted">{{ t("bulk_hint2") }}</div>
+      </div>
+      <div>
+        <button class="btn primary" name="action" value="received" formnovalidate>✔ {{ t("act_received") }}</button>
+        <div class="muted sm">{{ t("Send") }} → {{ t("Received") }}</div>
+      </div>
+      <div>
+        <button class="btn primary" name="action" value="to_acc" formnovalidate>✔ {{ t("act_to_acc") }}</button>
+        <div class="muted sm">{{ t("Received") }} → {{ t("BringToAcc") }}</div>
+      </div>
+      <div>
+        <button class="btn primary"
+                name="action"
+                value="from_finance"
+                formnovalidate>✔ {{ t("act_from_finance") }}</button>
+        <div class="muted sm">{{ t("Settle") }} → {{ t("BringFromFinance") }}</div>
+      </div>
+      <div class="field">
+        <label for="b-reason">{{ t("reject_reason") }}</label><input id="b-reason" name="reason" maxlength="300">
+      </div>
+      <div>
+        <button class="btn danger" name="action" value="reject" formnovalidate>✖ {{ t("act_reject") }}</button>
+      </div>
+    </div>
+    <div class="card" style="margin:0 0 1rem">
+      <h3 style="margin:0 0 .4rem">{{ t("selected_list") }}</h3>
+      <div id="basket" class="tablewrap"></div>
+      <div style="margin-top:.5rem"><strong>{{ t("selected") }}: <span id="sel-count">0</span></strong> · {{ t("total") }}: <strong id="sel-total">$0.00</strong></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <button type="button" class="btn sm" id="add-all">{{ t("add_all") }}</button>
+            </th>
+            {{ sort_th(t('claim_no'), 'claim_no', sort, dir, 'officer.patients', args) }}{{ sort_th(t('clinic'), 'clinic', sort, dir, 'officer.patients', args) }}
+            <th>{{ t("insured_name") }}</th>
+            {{ sort_th(t('patient_name'), 'patient', sort, dir, 'officer.patients', args) }}
+            <th>{{ t("birth_date") }}</th>
+            <th>{{ t("sex") }}/{{ t("age") }}</th>
+            <th>{{ t("diagnosis") }}</th>
+            <th>{{ t("claim_code") }}</th>
+            {{ sort_th(t('admit_date'), 'admit', sort, dir, 'officer.patients', args) }}{{ sort_th(t('amount'), 'amount', sort, dir, 'officer.patients', args, 'num') }}{{ sort_th(t('status'), 'status', sort, dir, 'officer.patients', args) }}
+            <th>{{ t("files") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+            <tr>
+              <td>{% if r.status in ("Send", "Received", "Settle") %}<input type="checkbox" name="claim_id" value="{{ r.id }}" data-amount="{{ r.amount_cents }}" data-no="{{ r.claim_no }}" data-who="{{ r.clinic_name }}" hidden><button type="button" class="btn sm primary add-btn" data-add aria-pressed="false">{{ t("add") }}</button>{% endif %}</td>
+              <td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td>
+              <td>{{ r.clinic_name }}</td>
+              <td>{{ r.insured_name }}</td>
+              <td>{{ r.patient_name }}</td>
+              <td class="nowrap">{{ fdate(r.birth_date) if r.birth_date else '—' }}</td>
+              <td>{{ t(r.gender) }}, {{ r.age }}</td>
+              <td>{{ r.diagnosis }}</td>
+              <td>{{ r.claim_type }}</td>
+              <td class="nowrap">{{ fdate(r.admit_date) }}</td>
+              <td class="num">{{ money(r.amount_cents) }}</td>
+              <td>{{ pill(r.status) }}</td>
+              <td>{% if r.n_files %}<a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">📎 {{ r.n_files }}</a>{% else %}—{% endif %}</td>
+            </tr>{% else %}<tr><td colspan="13"
+                                   class="empty">{{ t("none") }}</td></tr>{% endfor %}</tbody></table></div>
+        </form>
+        {{ pager(pg, 'officer.patients', args) }}
 {% endblock %}

@@ -1,0 +1,10 @@
+{
+  "devDependencies": {
+    "prettier": "3.10.2"
+  },
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"pccms/static/**/*.{css,js}\"",
+    "format:check": "prettier --check \"pccms/static/**/*.{css,js}\""
+  }
+}

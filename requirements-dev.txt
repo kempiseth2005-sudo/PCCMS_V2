@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=8.0
+ruff>=0.15
+djlint>=1.36

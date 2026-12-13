@@ -1,4 +1,8 @@
 {% extends "auth/base.html" %}
 {% block body %}
-<div class="card authcard" style="text-align:center"><h1>{{ code }}</h1><p role="alert">{{ message }}</p><a class="btn primary" href="/">{{ t('back') }}</a></div>
+  <div class="card authcard" style="text-align:center">
+    <h1>{{ code }}</h1>
+    <p role="alert">{{ message }}</p>
+    <a class="btn primary" href="/">{{ t("back") }}</a>
+  </div>
 {% endblock %}
