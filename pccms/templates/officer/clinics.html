@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager with context %}
+{% block title %}{{ t('clinic_list') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ t('clinic_list') }}</h1><a class="btn primary" href="{{ url_for('officer.clinic_new') }}">+ {{ t('add_clinic') }}</a></div>
+<form class="filters" method="get">
+  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ s }}" placeholder="{{ t('search_clinic') }}"></div>
+  <div><label>{{ t('status') }}</label><select name="status"><option value="">{{ t('all') }}</option><option value="active" {{ 'selected' if st=='active' }}>{{ t('active') }}</option><option value="inactive" {{ 'selected' if st=='inactive' }}>{{ t('inactive') }}</option></select></div>
+  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('officer.clinics') }}">{{ t('reset') }}</a>
+</form>
+<div class="tablewrap"><table>
+  <thead><tr><th>{{ t('clinic_id') }}</th><th>{{ t('clinic_name') }}</th><th>{{ t('city') }}</th><th>{{ t('contact_name') }}</th><th>{{ t('phone') }}</th><th class="num">{{ t('records') }}</th><th class="num">{{ t('reserve') }}</th><th>{{ t('status') }}</th><th>{{ t('actions') }}</th></tr></thead>
+  <tbody>{% for c in rows %}<tr>
+    <td class="nowrap"><strong>{{ c.clinic_code }}</strong></td><td><a href="{{ url_for('officer.patients', clinic=c.id) }}">{{ c.clinic_name }}</a></td><td>{{ c.city_province }}</td><td>{{ c.contact_name }}</td><td class="nowrap">{{ c.contact_phone }}</td>
+    <td class="num">{{ c.n_claims }}</td><td class="num">{{ money(c.open_cents) }}</td><td><span class="pill {{ c.status }}">{{ t(c.status) }}</span></td>
+    <td class="nowrap"><a class="btn sm" href="{{ url_for('officer.clinic_edit', cid=c.id) }}">{{ t('edit') }}</a>
+      <form method="post" action="{{ url_for('officer.clinic_toggle', cid=c.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm {{ 'danger' if c.status=='active' }}">{{ t('toggle_status') }}</button></form></td>
+  </tr>{% else %}<tr><td colspan="9" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'officer.clinics', request.args) }}
+{% endblock %}

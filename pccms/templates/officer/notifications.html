@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager with context %}
+{% block title %}{{ t('notif_title') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ t('notif_title') }}</h1>
+  <form method="post" action="{{ url_for('officer.notifications_read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">{{ t('mark_read') }}</button></form></div>
+<form class="filters" method="get">
+  <div><label>{{ t('type') }}</label><select name="type"><option value="">{{ t('all') }}</option>
+    {% for k in types %}<option value="{{ k }}" {{ 'selected' if args.get('type') == k }}>{{ t(k) }}</option>{% endfor %}</select></div>
+  <div><label>{{ t('by_clinic') }}</label><select name="clinic"><option value="">{{ t('all') }}</option>{% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if args.get('clinic') == c.id|string }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
+  <label class="check" style="padding-bottom:.5rem"><input type="checkbox" name="unread" value="1" {{ 'checked' if args.get('unread') }}> {{ t('unread') }}</label>
+  <button class="btn primary">{{ t('filter') }}</button>
+</form>
+<div class="tablewrap"><table>
+  <thead><tr><th></th><th>{{ t('type') }}</th><th>{{ t('clinic') }}</th><th>{{ t('message') }}</th><th>{{ t('time') }}</th><th>{{ t('actions') }}</th></tr></thead>
+  <tbody>{% for n in rows %}<tr style="{{ 'font-weight:600' if not n.is_read }}">
+    <td>{{ '●' if not n.is_read }}</td><td class="nowrap">{{ t(n.type) }}</td><td>{{ n.clinic_name or '—' }}</td><td>{{ n.message }}</td><td class="nowrap">{{ fdatetime(n.created_at) }}</td>
+    <td class="nowrap">
+      {% if n.type == 'password_request' %}
+        {% if n.pr_status == 'pending' %}
+          {% for d, k, cls in (('approve','approve','primary'),('reject','reject','danger')) %}
+          <form method="post" action="{{ url_for('officer.password_decision', rid=n.ref_id, decision=d) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm {{ cls }}">{{ t(k) }}</button></form>{% endfor %}
+        {% else %}<span class="pill {{ n.pr_status if n.pr_status in ('approved','rejected') else 'active' }}">{{ t(n.pr_status) }}</span>{% endif %}
+      {% elif n.ref_type == 'claim' %}<a class="btn sm" href="{{ url_for('common.claim_detail', claim_id=n.ref_id) }}">{{ t('view') }}</a>
+      {% elif n.ref_type == 'batch' %}<a class="btn sm" href="{{ url_for('officer.batch_slip', batch_id=n.ref_id) }}">{{ t('view_slip') }}</a>{% endif %}
+    </td></tr>
+  {% else %}<tr><td colspan="6" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'officer.notifications', args) }}
+{% endblock %}

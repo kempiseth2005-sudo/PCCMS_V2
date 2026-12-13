@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, pill with context %}
+{% block title %}{{ t('nav_notifications') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>{{ t('nav_notifications') }}</h1><div class="muted">{{ t('clinic_notif_hint') }}</div></div>
+  <form method="post" action="{{ url_for('clinic.notifications_read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">{{ t('mark_read') }}</button></form></div>
+<div class="tablewrap"><table>
+  <thead><tr><th></th><th>{{ t('type') }}</th><th>{{ t('message') }}</th><th>{{ t('time') }}</th><th></th></tr></thead>
+  <tbody>{% for n in rows %}<tr style="{{ 'font-weight:600' if not n.is_read }}">
+    <td>{{ '●' if not n.is_read }}</td><td class="nowrap">{{ pill({'claim_received':'Received','claim_payment_done':'BringFromFinance','claim_rejected':'Reject','claim_deduction':'Received','claim_doc_request':'Received'}[n.type]) }}</td>
+    <td>{{ n.message }}</td><td class="nowrap">{{ fdatetime(n.created_at) }}</td>
+    <td>{% if n.claim_id %}<a class="btn sm" href="{{ url_for('common.claim_detail', claim_id=n.claim_id) }}">{{ t('view') }}</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'clinic.notifications', args) }}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% macro pill(s) %}<span class="pill {{ s }}">{{ t(s) }}</span>{% endmacro %}
+
+{% macro field(name, label_key, f, errs, type='text', required=True, attrs='', hint='') %}
+<div class="field {{ 'err' if errs.get(name) }}">
+  <label for="{{ name }}" class="{{ 'req' if required }}">{{ t(label_key) }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ f.get(name, '') or '' }}" {{ 'required' if required }} {{ attrs|safe }}{% if errs.get(name) %} aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}>
+  {% if errs.get(name) %}<div class="errmsg" id="{{ name }}-err">{{ t(errs.get(name)) if errs.get(name) is string else t('invalid_field') }}</div>{% endif %}
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro pager(pg, endpoint, args) %}
+{% if pg.pages > 1 %}
+<div class="pager">
+  {% set a = args.to_dict() if args.to_dict is defined else args %}
+  {% if pg.page > 1 %}<a class="btn sm" href="{{ url_for(endpoint, **dict(a, page=pg.page-1)) }}">‹ {{ t('prev') }}</a>{% endif %}
+  <span class="muted">{{ t('page') }} {{ pg.page }} {{ t('of') }} {{ pg.pages }} · {{ pg.total }}</span>
+  {% if pg.page < pg.pages %}<a class="btn sm" href="{{ url_for(endpoint, **dict(a, page=pg.page+1)) }}">{{ t('next') }} ›</a>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro sort_th(label, field, sort, dir, endpoint, args, cls='') %}
+{% set a = args.to_dict() if args.to_dict is defined else args %}
+<th class="{{ cls }}" aria-sort="{{ ('ascending' if dir == 'asc' else 'descending') if sort == field else 'none' }}"><a class="sortlink" href="{{ url_for(endpoint, **dict(a, sort=field, dir=('asc' if sort == field and dir == 'desc' else 'desc'), page=1)) }}">{{ label }}{% if sort == field %} <span aria-hidden="true">{{ '▲' if dir == 'asc' else '▼' }}</span>{% endif %}</a></th>
+{% endmacro %}
+
+{% macro metric(cls, label, value, sub='') %}
+<div class="card metric {{ cls }}"><div class="label">{{ label }}</div><div class="value mono">{{ value }}</div><div class="sub">{{ sub }}</div></div>
+{% endmacro %}
+
+{% macro chart(kind, data, title='') %}
+<div data-chart="{{ kind }}" data-json='{{ data|tojson }}' data-title="{{ title }}"
+     data-labels='{{ {"Pending": t("Pending"), "Send": t("Send"), "Received": t("Received"), "Reject": t("Reject"), "BringToAcc": t("BringToAcc"), "Settle": t("Settle"), "BringFromFinance": t("BringFromFinance"), "Paid": t("Paid"), "none": t("none"), "total": t("total")}|tojson }}'></div>
+{% endmacro %}
+
+{% macro tracking_dialog() %}
+<dialog id="tracking-dialog" data-labels='{{ {"Pending": t("Pending"), "Send": t("Send"), "Received": t("Received"), "Reject": t("Reject"), "BringToAcc": t("BringToAcc"), "Settle": t("Settle"), "BringFromFinance": t("BringFromFinance"), "Paid": t("Paid"), "pending": t("track_pending"), "send": t("track_send"), "received": t("track_received"), "bringtoacc": t("track_bringtoacc"), "settle": t("track_settle"), "bringfromfinance": t("track_bringfromfinance"), "reject": t("track_reject"), "paid": t("track_paid"), "created": t("created"), "edited": t("last_edited"), "on": t("on_date")}|tojson }}'>
+  <h2>{{ t('tracking') }}</h2><p id="tr-title" class="muted"></p>
+  <ul class="timeline" id="tr-list"></ul>
+  <div class="right"><button type="button" class="btn" data-close>{{ t('close') }}</button></div>
+</dialog>
+{% endmacro %}

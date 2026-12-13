@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill with context %}
+{% set doc = kind == 'document_submission' %}
+{% block title %}{{ t('docs_title') if doc else t('pay_title') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ t('docs_title') if doc else t('pay_title') }}</h1></div>
+<div class="note">{{ t('docs_help') if doc else t('pay_help') }}</div>
+<form class="filters" method="get"><div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ s }}" placeholder="{{ t('search_patient') }}"></div><button class="btn primary">{{ t('search') }}</button></form>
+<form method="post" id="batch-form" data-l-add="{{ t('add') }}" data-l-added="✔ {{ t('added') }}" data-l-remove="{{ t('remove') }}" data-l-add-all="{{ t('add_all') }}" data-l-remove-all="{{ t('remove_all') }}" data-l-empty="{{ t('basket_empty') }}" data-l-no-label="{{ t('claim_no') }}" data-l-patient-label="{{ t('patient_name') }}" data-l-amount-label="{{ t('amount') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="tablewrap"><table>
+    <thead><tr><th><button type="button" class="btn sm" id="add-all">{{ t('add_all') }}</button></th><th>{{ t('claim_no') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('diagnosis') }}</th><th>{{ t('admit_date') }}</th><th class="num">{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><input type="checkbox" name="claim_id" value="{{ r.id }}" data-amount="{{ r.amount_cents }}" data-no="{{ r.claim_no }}" data-patient="{{ r.patient_name }}" hidden><button type="button" class="btn sm primary add-btn" data-add aria-pressed="false">{{ t('add') }}</button></td><td>{{ r.claim_no }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.diagnosis }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
+    {% else %}<tr><td colspan="8" class="empty">{{ t('pending_none') if doc else t('outstanding_none') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if rows %}
+  <div class="card" style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:space-between">
+    <div style="flex:1 1 100%"><h3 style="margin:0 0 .4rem">{{ t('selected_list') }}</h3><div id="basket" class="tablewrap"></div></div>
+    <div><strong>{{ t('selected') }}: <span id="sel-count">0</span></strong> · {{ t('total') }}: <strong id="sel-total">$0.00</strong></div>
+    <div style="display:flex;gap:.7rem;align-items:flex-end"><div><label for="signed_by">{{ t('signed_by') }}</label><input id="signed_by" name="signed_by" maxlength="100" value="{{ g.user.username }}"></div>
+      <button class="btn primary" id="batch-go" disabled>{{ t('generate_slip') if doc else t('confirm_payment') }}</button></div>
+  </div>{% endif %}
+</form>
+{% endblock %}

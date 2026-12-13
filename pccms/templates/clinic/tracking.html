@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav_tracking') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>{{ t('nav_tracking') }}</h1><div class="muted">{{ t('tracking_hint2') }}</div></div></div>
+<form class="card trackform" method="get" action="{{ url_for('clinic.tracking') }}" data-url-insureds="{{ url_for('clinic.lookup_insureds') }}">
+  <p class="muted"><b>{{ t('demo_source_note') }}</b></p>
+  <div class="grid g2">
+    <div class="field"><label for="ins-q">{{ t('insured_name') }}</label>
+      <input id="ins-q" name="insured" value="{{ ins_q }}" list="ins-list" autocomplete="off" maxlength="60"><datalist id="ins-list"></datalist>
+      <div class="hint">{{ t('select_or_type') }}</div></div>
+    <div class="field"><label for="ben-q">{{ t('beneficiary') }}</label>
+      <input id="ben-q" name="beneficiary" value="{{ ben_q }}" autocomplete="off" maxlength="60"><div class="hint">{{ t('typing') }}</div></div>
+  </div>
+  <button class="btn" type="submit">{{ t('search') }}</button>
+</form>
+{% if too_short %}<div class="card muted">{{ t('type_two_letters') }}</div>
+{% elif searched %}
+<div class="card"><h3>{{ t('policies_found') }}</h3>
+{% if rows %}<p class="muted">{{ t('tracking_compare_card') }}</p>
+<div class="tablewrap"><table class="policytable">
+  <thead><tr><th>{{ t('policy_no') }}</th><th>{{ t('policy_type') }}</th><th>{{ t('plan') }}</th><th>{{ t('policy_information') }}</th><th>{{ t('period_from') }}</th><th>{{ t('period_to') }}</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td class="nowrap">{{ r.policy_no }}</td><td>{{ r.type_name }}</td><td>{{ r.plan_name }}</td>
+    <td>{{ t('insured_name') }}: {{ r.insured_name }}<br>{{ t('beneficiary') }}: {{ r.beneficiary_name }}<br>{{ t('sex') }}: {{ t(r.gender) }}<br>{{ t('birth_date') }}: {{ fdate(r.birth_date) }}</td>
+    <td class="nowrap">{{ fdate(r.period_start) }}</td><td class="nowrap">{{ fdate(r.period_end) }}</td>
+    <td>{% if r.state == 'active' %}<form method="post" action="{{ url_for('clinic.tracking_new') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="beneficiary_id" value="{{ r.beneficiary_id }}"><input type="hidden" name="policy_id" value="{{ r.policy_id }}"><button class="btn sm" type="submit">{{ t('new_record') }}</button></form>
+      {% else %}<span class="pill Pending">{{ t('member_' ~ ('suspended' if r.state == 'not_active' else 'expired')) }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">{{ t('no_member_found') }}</p>{% endif %}</div>
+{% endif %}
+{% if recent %}
+<div class="card"><h3>{{ t('recent_checks') }}</h3><div class="tablewrap"><table>
+  <thead><tr><th>{{ t('date') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('beneficiary') }}</th><th>{{ t('result') }}</th></tr></thead>
+  <tbody>{% for r in recent %}<tr><td class="nowrap">{{ fdatetime(r.checked_at) }}</td><td>{{ r.insured }}</td><td>{{ r.name }}</td>
+    <td>{% if r.result == 'valid' %}<span class="pill Paid">✔ {{ t('card_verified_row') }}</span>{% else %}<span class="pill Pending">{{ t('card_' ~ r.result) }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

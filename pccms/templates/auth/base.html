@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ 'km' if lang == 'km' else 'en' }}" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCCMS</title>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="authwrap"><div style="width:100%;max-width:410px">
+  <div class="authtop">
+    <div class="seg"><a href="{{ url_for('common.set_lang', code='en', next=request.path) }}" class="{{ 'on' if lang == 'en' }}">English</a><a href="{{ url_for('common.set_lang', code='km', next=request.path) }}" class="{{ 'on' if lang == 'km' }}">ខ្មែរ</a></div>
+    <div class="seg"><button type="button" data-theme-btn="light">{{ t('light') }}</button><button type="button" data-theme-btn="dark">{{ t('dark') }}</button></div>
+  </div>
+  {% for m in get_flashed_messages() %}<div class="flash {{ m[0] }}">{{ m[1] }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</div></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

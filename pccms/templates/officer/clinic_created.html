@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:0 auto">
+  <h1>✓ {{ t('clinic_created') }}</h1>
+  <div class="warn">{{ t('credentials_once') }}</div>
+  <table>
+    <tr><th>{{ t('clinic_id') }}</th><td><strong>{{ code }}</strong></td></tr>
+    <tr><th>{{ t('clinic_name') }}</th><td>{{ name }}</td></tr>
+    <tr><th>{{ t('username') }}</th><td><code>{{ username }}</code></td></tr>
+    <tr><th>{{ t('password') }}</th><td><code>{{ password }}</code></td></tr>
+    <tr><th>{{ t('email') }}</th><td>{{ email }}</td></tr>
+  </table>
+  {% if force %}<p class="hint">{{ t('force_change') }}</p>{% endif %}
+  {% if mailed %}<p class="hint">{{ t('email_queued') }}</p>{% endif %}
+  <p><a class="btn primary" href="{{ url_for('officer.clinics') }}">{{ t('clinic_list') }}</a> <button class="btn" data-print>{{ t('print') }}</button></p>
+</div>
+{% endblock %}

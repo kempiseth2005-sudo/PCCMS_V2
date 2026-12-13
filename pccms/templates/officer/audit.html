@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager with context %}
+{% block title %}{{ t('audit_title') }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ t('audit_title') }}</h1></div>
+<form class="filters" method="get"><div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ s }}" maxlength="100"></div><button class="btn primary">{{ t('search') }}</button><a class="btn" href="{{ url_for(audit_ep or 'officer.audit_trail') }}">{{ t('reset') }}</a></form>
+<div class="tablewrap"><table>
+  <thead><tr><th>{{ t('time') }}</th><th>{{ t('user') }}</th><th>{{ t('action') }}</th><th>{{ t('detail') }}</th><th>IP</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="nowrap">{{ fdatetime(r.created_at) }}</td><td>{{ r.username or '—' }}</td><td><code>{{ r.action }}</code></td><td>{{ r.detail or '' }}{% if r.entity %} <span class="muted">({{ r.entity }} #{{ r.entity_id }})</span>{% endif %}</td><td>{{ r.ip }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, audit_ep or 'officer.audit_trail', request.args) }}
+{% endblock %}

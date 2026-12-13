@@ -1,0 +1,12 @@
+{% extends "auth/base.html" %}
+{% block body %}
+<form class="card authcard" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>{{ t('forgot_title') }}</h2>
+  <p class="muted">{{ t('forgot_help') }}</p>
+  {% if error %}<div class="flash err">{{ t(error) }}</div>{% endif %}
+  <div class="field"><label for="email">{{ t('email') }}</label><input id="email" name="email" type="email" required autofocus></div>
+  <button class="btn primary" style="width:100%;justify-content:center">{{ t('send_request') }}</button>
+  <p style="text-align:center;margin-bottom:0"><a href="{{ url_for('auth.login') }}">{{ t('back_login') }}</a></p>
+</form>
+{% endblock %}

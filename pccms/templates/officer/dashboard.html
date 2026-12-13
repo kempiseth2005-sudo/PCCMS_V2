@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metric, chart, pill with context %}
+{% block title %}{{ t('dash_title') }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>{{ t('dash_title') }}</h1><div class="muted">{{ t('reserve_hint') }}</div></div>
+  <form class="filters" method="get" style="margin:0">
+    <div><label>{{ t('clinic') }}</label><select name="clinic" data-autosubmit><option value="">{{ t('all') }}</option>
+      {% for c in clinics %}<option value="{{ c.id }}" {{ 'selected' if clinic_id == c.id }}>{{ c.clinic_name }}</option>{% endfor %}</select></div>
+    <div><label>{{ t('year') }}</label><select name="year" data-autosubmit><option value="">{{ t('all') }}</option>
+      {% for y in d.years %}<option {{ 'selected' if year == y }}>{{ y }}</option>{% endfor %}</select></div>
+  </form>
+</div>
+
+<div class="grid g4" style="margin-bottom:1rem">
+  {{ metric('reserve', t('reserve'), money(d.reserve_cents), t('reserve_hint')) }}
+  {% for st in ('Pending', 'Send', 'Received') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
+</div>
+<div class="grid g4" style="margin-bottom:1rem">
+  {% for st in ('Reject', 'BringToAcc', 'Settle', 'BringFromFinance') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
+</div>
+<div class="grid g4" style="margin-bottom:1rem">
+  {{ metric('paid', t('Paid'), money(d.status['Paid'].cents), d.status['Paid'].count ~ ' ' ~ t('records')) }}
+  {{ metric('', t('total_clinics'), n_clinics) }}
+  {{ metric('', t('total_claims'), d.total_count) }}
+  {{ metric('', t('avg_claim'), money(d.avg_cents)) }}
+  {{ metric('', t('avg_settle'), (d.avg_settle_days ~ ' ' ~ t('days')) if d.avg_settle_days is not none else '—', t('aging') ~ ': ' ~ d.aging) }}
+</div>
+
+<div class="grid g2" style="margin-bottom:1rem">
+  <div class="card"><h2>{{ t('monthly_amount') }}</h2>{{ chart('grouped', d.monthly, t('monthly_amount')) }}</div>
+  <div class="card"><h2>{{ t('by_claim_code') }}</h2>{{ chart('donut', d.by_type, t('by_claim_code')) }}</div>
+</div>
+<div class="grid g3" style="margin-bottom:1rem">
+  <div class="card"><h2>{{ t('by_insured') }}</h2>{{ chart('hbars', d.by_insured, t('by_insured')) }}</div>
+  <div class="card"><h2>{{ t('by_location') }}</h2>{{ chart('hbars', d.by_location, t('by_location')) }}</div>
+  <div class="card"><h2>{{ t('top_diagnosis') }}</h2>{{ chart('hbars', d.by_diagnosis, t('top_diagnosis')) }}</div>
+</div>
+
+<h2>{{ t('clinic_stats') }}</h2>
+<div class="tablewrap" style="margin-bottom:1rem"><table>
+  <thead><tr><th>{{ t('clinic_id') }}</th><th>{{ t('clinic') }}</th><th>{{ t('city') }}</th><th class="num">{{ t('records') }}</th><th class="num">{{ t('Pending') }}</th><th class="num">{{ t('in_process') }}</th><th class="num">{{ t('Paid') }}</th><th class="num">{{ t('reserve') }}</th></tr></thead>
+  <tbody>{% for r in d.clinic_stats %}<tr><td>{{ r.clinic_code }}</td><td><a href="{{ url_for('officer.patients', clinic=r.id) }}">{{ r.clinic_name }}</a></td><td>{{ r.city_province }}</td>
+    <td class="num">{{ r.n }}</td><td class="num">{{ money(r.pending) }}</td><td class="num">{{ money(r.outstanding) }}</td><td class="num">{{ money(r.paid) }}</td><td class="num"><strong>{{ money(r.pending + r.outstanding) }}</strong></td></tr>
+  {% else %}<tr><td colspan="8" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+
+<h2>{{ t('recent_claims') }} <a class="btn sm" href="{{ url_for('officer.patients') }}">{{ t('all_records') }}</a></h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>{{ t('claim_no') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('claim_code') }}</th><th>{{ t('city') }}</th><th class="num">{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
+  <tbody>{% for r in recent %}<tr><td><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td>{{ r.city_province }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

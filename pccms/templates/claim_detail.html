@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill with context %}
+{% block title %}{{ c.claim_no }}{% endblock %}
+{% block content %}
+{% set officer = g.user.role == 'claims_officer' %}
+<div class="pagehead"><div><h1>{{ c.claim_no }} {{ pill(c.status) }}</h1><div class="muted">{{ c.clinic_name }} ({{ c.clinic_code }})</div></div>
+  <div>{% if not officer and c.status == 'Pending' %}<a class="btn" href="{{ url_for('clinic.claim_edit', claim_id=c.id) }}">{{ t('edit') }}</a> {% endif %}
+  {% if not officer and c.status == 'Reject' %}<a class="btn primary" href="{{ url_for('clinic.claim_edit', claim_id=c.id) }}">✎ {{ t('edit_resubmit') }}</a> {% endif %}
+  <a class="btn" href="{{ url_for('officer.patients') if officer else url_for('clinic.patients') }}">{{ t('back') }}</a></div></div>
+{% macro hidden(action=None) %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}"><input type="hidden" name="claim_id" value="{{ c.id }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
+{% set payable = c.payable_cents if c.payable_cents is not none else c.amount_cents %}
+{% if officer and c.status in ('Send', 'Received', 'BringToAcc', 'Settle') %}
+<div class="card" style="margin-bottom:1rem"><h2>{{ t('officer_action') }}</h2>
+  {% if c.status == 'Send' %}
+  <p class="muted">{{ t('act_received_hint') }}</p>
+  <form method="post" action="{{ url_for('officer.review') }}" data-once>{{ hidden() }}<button class="btn primary" name="action" value="received">✔ {{ t('act_received') }}</button></form>
+  {% elif c.status == 'BringToAcc' %}
+  <p class="muted">{{ t('toacc_wait') }}</p>
+  {% elif c.status == 'Settle' %}
+  <p class="muted">{{ t('settle_wait_officer') }}</p>
+  <form method="post" action="{{ url_for('officer.review') }}" data-once>{{ hidden() }}<button class="btn primary" name="action" value="from_finance">✔ {{ t('act_from_finance') }}</button></form>
+  {% else %}
+  <div class="grid g2">
+    <div class="form-sec"><h3>{{ t('payment_confirm') }}</h3><div class="body" style="display:block">
+      <table><tr><th>{{ t('billed_amount') }}</th><td>{{ money(c.amount_cents) }}</td></tr>
+        {% if c.deduct_status %}<tr><th>{{ t('deduction') }}</th><td>− {{ money(c.amount_cents - payable) }} <span class="muted">({{ c.deduct_reason }})</span></td></tr>{% endif %}
+        <tr><th>{{ t('payable_amount') }}</th><td><strong>{{ money(payable) }}</strong></td></tr></table>
+      {% if c.deduct_status == 'awaiting' %}<div class="alert warn" role="status">{{ t('deduct_wait_clinic') }}</div>
+      {% elif c.deduct_status == 'disputed' %}<div class="alert err" role="alert"><strong>{{ t('deduct_disputed_by_clinic') }}</strong><br>{{ c.deduct_note }}</div>
+      {% elif c.deduct_status == 'confirmed' %}<div class="alert ok" role="status">✔ {{ t('deduct_confirmed_by_clinic') }}</div>{% endif %}
+      {% if open_request %}<div class="alert warn" role="status">{{ t('toacc_blocked_docs') }}</div>{% endif %}
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
+        {% if c.deduct_status in (none, 'confirmed') and not open_request %}
+        <form method="post" action="{{ url_for('officer.review') }}" data-once>{{ hidden() }}<button class="btn primary" name="action" value="to_acc">✔ {{ t('act_to_acc') }}</button></form>{% endif %}
+        {% if c.deduct_status %}
+        <form method="post" action="{{ url_for('officer.deduct_cancel', claim_id=c.id) }}" data-once>{{ hidden() }}<button class="btn">{{ t('deduct_cancel') }}</button></form>{% endif %}
+      </div>
+      {% if c.deduct_status in (none, 'disputed') %}
+      <form method="post" action="{{ url_for('officer.deduct', claim_id=c.id) }}" data-once style="margin-top:1rem">{{ hidden() }}
+        <h4 style="margin:.2rem 0">{{ t('deduct_title') }}</h4><div class="hint">{{ t('deduct_hint') }}</div>
+        <div class="field"><label class="req" for="payable">{{ t('payable_amount') }}</label><input id="payable" name="payable" inputmode="decimal" value="{{ '%.2f' % (payable / 100) }}" required></div>
+        <div class="field full"><label class="req" for="dreason">{{ t('deduct_reason') }}</label><textarea id="dreason" name="reason" rows="2" maxlength="300" required placeholder="{{ t('deduct_example') }}"></textarea></div>
+        <button class="btn">{{ t('deduct_send') }}</button></form>{% endif %}
+    </div></div>
+    <div>
+      <form method="post" action="{{ url_for('officer.review') }}" class="form-sec" data-once>{{ hidden('reject') }}
+        <h3>{{ t('Reject') }}</h3>
+        <div class="body"><div class="field full"><label class="req" for="reason">{{ t('reject_reason') }}</label><textarea id="reason" name="reason" rows="3" maxlength="300" required></textarea></div></div>
+        <div style="padding:0 1rem 1rem"><button class="btn danger">✖ {{ t('act_reject') }}</button></div></form>
+    </div>
+  </div>
+  {% endif %}
+  {% if c.status in ('Send', 'Received') %}
+  <div class="form-sec" style="margin-top:1rem"><h3>{{ t('docreq_title') }}</h3><div class="body" style="display:block">
+    {% if open_request %}<div class="alert warn" role="status">{{ t('docreq_waiting') }}: “{{ open_request.message }}”</div>
+    {% else %}
+    <form method="post" action="{{ url_for('officer.request_docs', claim_id=c.id) }}" data-once>{{ hidden() }}
+      <div class="field full"><label class="req" for="dmsg">{{ t('docreq_message') }}</label><textarea id="dmsg" name="message" rows="2" maxlength="300" required placeholder="{{ t('docreq_example') }}"></textarea></div>
+      <button class="btn">{{ t('docreq_send') }}</button></form>{% endif %}
+  </div></div>
+  {% endif %}
+</div>
+{% endif %}
+{% if not officer and c.deduct_status == 'awaiting' and c.status == 'Received' %}
+<div class="card" style="margin-bottom:1rem"><h2>{{ t('deduct_title_clinic') }}</h2>
+  <table><tr><th style="width:30%">{{ t('billed_amount') }}</th><td>{{ money(c.amount_cents) }}</td></tr>
+    <tr><th>{{ t('deduction') }}</th><td>− {{ money(c.amount_cents - payable) }}</td></tr><tr><th>{{ t('deduct_reason') }}</th><td>{{ c.deduct_reason }}</td></tr>
+    <tr><th>{{ t('payable_amount') }}</th><td><strong>{{ money(payable) }}</strong></td></tr></table>
+  <div class="grid g2" style="margin-top:.8rem">
+    <form method="post" action="{{ url_for('clinic.deduction_reply', claim_id=c.id) }}" data-once><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="decision" value="confirm"><button class="btn primary">✔ {{ t('deduct_confirm_btn') }}</button></form>
+    <form method="post" action="{{ url_for('clinic.deduction_reply', claim_id=c.id) }}" data-once><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="decision" value="dispute">
+      <div class="field full"><label class="req" for="cm">{{ t('deduct_dispute_comment') }}</label><textarea id="cm" name="comment" rows="2" maxlength="300" required></textarea></div><button class="btn danger">{{ t('deduct_dispute_btn') }}</button></form>
+  </div></div>
+{% elif not officer and c.deduct_status in ('disputed', 'confirmed') and c.status == 'Received' %}
+<div class="alert {{ 'ok' if c.deduct_status == 'confirmed' else 'warn' }}" style="margin-bottom:1rem" role="status">{{ t('deduct_confirmed_by_clinic') if c.deduct_status == 'confirmed' else t('deduct_wait_officer') }}</div>
+{% endif %}
+{% if not officer and open_request %}
+<div class="card" style="margin-bottom:1rem"><h2>{{ t('docreq_clinic_title') }}</h2>
+  <div class="alert warn" role="status">{{ open_request.message }}</div>
+  <form method="post" action="{{ url_for('clinic.add_documents', claim_id=c.id) }}" enctype="multipart/form-data" data-once><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field full"><label class="req" for="docs">{{ t('docreq_add_files') }}</label><input id="docs" type="file" name="files" multiple required accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx"></div>
+    <div class="field full"><label for="dnote">{{ t('docreq_note') }}</label><input id="dnote" name="note" maxlength="300"></div>
+    <button class="btn primary">{{ t('docreq_submit') }}</button></form></div>
+{% endif %}
+<div class="grid g2">
+  <div class="card"><h2>{{ t('claim_details') }}</h2><table>
+    {% for label, val in [('card_verified_row', ('✔ ' + t('yes')) if c.card_verification_id else '—'), ('insured_name', c.insured_name), ('patient_name', c.patient_name), ('birth_date', fdate(c.birth_date) if c.birth_date else '—'), ('policy_type', c.policy_type or '—'), ('policy_no', c.policy_no or '—'), ('sex', t(c.gender)), ('age', c.age), ('diagnosis', c.diagnosis), ('claim_code', c.claim_type),
+        ('contact_number', c.contact_number), ('admit_date', fdate(c.admit_date)), ('discharge_date', fdate(c.discharge_date)), ('amount', money(c.amount_cents)), ('remark', c.remark or '—')] %}
+    <tr><th style="width:38%">{{ t(label) }}</th><td>{{ val }}</td></tr>{% endfor %}</table></div>
+  <div>
+    {% if c.status in ('BringToAcc', 'Settle', 'BringFromFinance', 'Paid') %}<div class="card" style="margin-bottom:1rem"><h2>{{ t('payment_info') }}</h2><table>
+      <tr><th style="width:42%">{{ t('billed_amount') }}</th><td>{{ money(c.amount_cents) }}</td></tr>
+      {% if c.payable_cents is not none and c.payable_cents != c.amount_cents %}<tr><th>{{ t('deduction') }}</th><td>− {{ money(c.amount_cents - c.payable_cents) }} <span class="muted">({{ c.deduct_reason }})</span></td></tr>{% endif %}
+      <tr><th>{{ t('payable_amount') }}</th><td><strong>{{ money(payable) }}</strong></td></tr>
+      {% if c.status != 'BringToAcc' %}
+      <tr><th>{{ t('settle_date') }}</th><td>{{ fdate(c.pay_date) }}</td></tr><tr><th>{{ t('pay_method') }}</th><td>{{ t('method_' ~ c.pay_method) if c.pay_method else '—' }}</td></tr>
+      <tr><th>{{ t('pay_ref') }}</th><td>{{ c.pay_ref or '—' }}</td></tr>{% endif %}</table></div>{% endif %}
+    {% if c.status == 'Reject' %}<div class="card" style="margin-bottom:1rem"><h2>{{ t('Reject') }}</h2><div class="alert err" role="alert">{{ c.reject_reason or '—' }}</div>{% if not officer %}<p><a class="btn primary" href="{{ url_for('clinic.claim_edit', claim_id=c.id) }}">✎ {{ t('edit_resubmit') }}</a></p><p class="muted">{{ t('resubmit_hint') }}</p>{% endif %}</div>{% endif %}
+    <div class="card" style="margin-bottom:1rem"><h2>{{ t('history') }}</h2><ul class="timeline">
+      {% for r in track %}<li class="{{ 'cur' if loop.last else 'done' }}"><strong>{{ t(r.status) }}</strong>{% if r.note and r.note not in ('created','edited') %} · {% if officer and r.transmittal_batch_id %}<a href="{{ url_for('officer.batch_slip', batch_id=r.transmittal_batch_id) }}">{{ r.batch_no or r.note }}</a>{% else %}{{ r.batch_no or r.note }}{% endif %}{% elif r.note == 'edited' %} · {{ t('last_edited') }}{% endif %}
+        <div class="muted">{{ fdatetime(r.action_date) }}{% if r.username %} · {{ r.username }}{% endif %}</div></li>{% endfor %}</ul></div>
+    <div class="card"><h2>{{ t('files') }}</h2>
+      {% for f in files %}<div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--border)"><span>📎 {{ f.original_name }} <span class="muted">({{ (f.size_bytes/1024)|round|int }} KB)</span></span><a class="btn sm" href="{{ url_for('common.download_file', file_id=f.id) }}">{{ t('download') }}</a></div>
+      {% else %}<div class="muted">{{ t('no_files') }}</div>{% endfor %}
+      {% if files|length > 1 %}<p><a class="btn" href="{{ url_for('common.download_zip', claim_id=c.id) }}">{{ t('download_all') }}</a></p>{% endif %}</div>
+  </div>
+</div>
+{% endblock %}

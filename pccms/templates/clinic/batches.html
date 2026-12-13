@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager with context %}
+{% block title %}{{ t('nav_batches') }}{% endblock %}
+{% block content %}
+{% set qs = request.query_string.decode() %}
+<div class="pagehead"><div><h1>{{ t('nav_batches') }}</h1><div class="muted">{{ pg.total }} {{ t('batches') }} · {{ t('total') }} {{ money(total_cents) }}</div></div>
+  <div class="no-print"><a class="btn" href="{{ url_for('clinic.batches_csv') }}?{{ qs }}">⬇ {{ t('download_report') }}</a> <button type="button" class="btn" data-print>🖨 {{ t('print') }}</button></div></div>
+<form class="filters no-print" method="get">
+  <div><label>{{ t('batch_type') }}</label><select name="type" data-autosubmit><option value="">{{ t('all') }}</option>
+    <option value="document_submission" {{ 'selected' if args.get('type') == 'document_submission' }}>{{ t('document_submission') }}</option>
+    <option value="payment_settlement" {{ 'selected' if args.get('type') == 'payment_settlement' }}>{{ t('payment_settlement') }}</option></select></div>
+  <div><label>{{ t('from') }}</label><input type="date" name="from" value="{{ args.get('from','') }}"></div>
+  <div><label>{{ t('to') }}</label><input type="date" name="to" value="{{ args.get('to','') }}"></div>
+  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ args.get('s','') }}" placeholder="{{ t('batch_no') }}"></div>
+  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('clinic.batches') }}">{{ t('reset') }}</a>
+</form>
+<div class="tablewrap"><table>
+  <thead><tr><th>{{ t('batch_no') }}</th><th>{{ t('batch_type') }}</th><th class="num">{{ t('records') }}</th><th class="num">{{ t('total') }}</th><th>{{ t('signed_by') }}</th><th>{{ t('date') }}</th><th class="no-print"></th></tr></thead>
+  <tbody>{% for b in rows %}<tr><td><strong>{{ b.batch_no }}</strong></td><td>{{ t(b.batch_type) }}</td><td class="num">{{ b.claim_count }}</td><td class="num">{{ money(b.total_cents) }}</td><td>{{ b.signed_by }}</td><td class="nowrap">{{ fdatetime(b.created_at) }}</td>
+    <td class="no-print"><a class="btn sm" target="_blank" href="{{ url_for('clinic.slip', batch_id=b.id) }}">{{ t('reprint') }}</a></td></tr>
+  {% else %}<tr><td colspan="7" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg, 'clinic.batches', request.args) }}
+{% endblock %}
