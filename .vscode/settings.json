@@ -1,0 +1,10 @@
+{
+  "editor.formatOnSave": true,
+  "files.associations": { "**/templates/**/*.html": "jinja-html" },
+  "[python]": { "editor.defaultFormatter": "charliermarsh.ruff" },
+  "[jinja-html]": { "editor.defaultFormatter": "monosans.djlint" },
+  "[html]": { "editor.defaultFormatter": "monosans.djlint" },
+  "[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[javascript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "djlint.profile": "jinja"
+}

@@ -1,0 +1,7 @@
+# Jinja templates are formatted by djLint, not Prettier (Prettier breaks {% %} tags)
+*.html
+venv/
+instance/
+node_modules/
+docs/
+database/

@@ -1,23 +1,38 @@
 {% extends "auth/base.html" %}
 {% block body %}
-<div class="card authcard">
-  <h2>{{ t('forgot_title') }}</h2>
-  {% if status == 'pending' %}
-    <div class="warn">{{ t('forgot_submitted') }}<br><strong>{{ t('request_pending') }}</strong></div>
-    <a class="btn" href="{{ url_for('auth.forgot_status', token=token) }}">↻</a>
-  {% elif status == 'rejected' %}<div class="flash err">{{ t('request_rejected') }}</div>
-  {% elif status == 'used' %}<div class="flash err">{{ t('request_used') }}</div>
-  {% elif status == 'expired' %}<div class="flash err">{{ t('request_expired') }}</div>
-  {% else %}
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="flash ok">{{ t('request_approved') }}</div>
-      {% if error %}<div class="flash err">{{ t(error) }}</div>{% endif %}
-      <div class="field"><label>{{ t('new_password') }}</label><input name="new" type="password" required autocomplete="new-password" minlength="8"></div>
-      <div class="field"><label>{{ t('confirm_password') }}</label><input name="confirm" type="password" required autocomplete="new-password"></div>
-      <button class="btn primary" style="width:100%;justify-content:center">{{ t('save') }}</button>
-    </form>
-  {% endif %}
-  <p style="text-align:center;margin-bottom:0"><a href="{{ url_for('auth.login') }}">{{ t('back_login') }}</a></p>
-</div>
+  <div class="card authcard">
+    <h2>{{ t("forgot_title") }}</h2>
+    {% if status == "pending" %}
+      <div class="warn">
+        {{ t("forgot_submitted") }}
+        <br>
+        <strong>{{ t("request_pending") }}</strong>
+      </div>
+      <a class="btn" href="{{ url_for('auth.forgot_status', token=token) }}">↻</a>
+    {% elif status == "rejected" %}<div class="flash err">{{ t("request_rejected") }}</div>
+    {% elif status == "used" %}<div class="flash err">{{ t("request_used") }}</div>
+    {% elif status == "expired" %}<div class="flash err">{{ t("request_expired") }}</div>
+    {% else %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="flash ok">{{ t("request_approved") }}</div>
+        {% if error %}<div class="flash err">{{ t(error) }}</div>{% endif %}
+        <div class="field">
+          <label>{{ t("new_password") }}</label><input name="new"
+                                                       type="password"
+                                                       required
+                                                       autocomplete="new-password"
+                                                       minlength="8">
+        </div>
+        <div class="field">
+          <label>{{ t("confirm_password") }}</label><input name="confirm"
+                                                           type="password"
+                                                           required
+                                                           autocomplete="new-password">
+        </div>
+        <button class="btn primary" style="width:100%;justify-content:center">{{ t("save") }}</button>
+      </form>
+    {% endif %}
+    <p style="text-align:center;margin-bottom:0"><a href="{{ url_for('auth.login') }}">{{ t("back_login") }}</a></p>
+  </div>
 {% endblock %}

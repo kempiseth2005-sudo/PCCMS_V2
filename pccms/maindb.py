@@ -5,6 +5,7 @@ shape (see main_schema.sql): policy types, insureds (policy holders), beneficiar
 PCCMS never touches these tables directly; everything goes through members.py, so replacing this module with a
 connector to the real system does not change any page.
 """
+
 import random
 import re
 import sqlite3
@@ -18,12 +19,18 @@ from .core import TZ
 SCHEMA = Path(__file__).with_name("main_schema.sql")
 
 COMPANIES = [
-    ("World Vision International", "023 000 101"), ("Marie Stopes International Cambodia", "023 000 102"),
-    ("Asia-Pacific Development Bank Plc.", "023 000 103"), ("People and Partner Insurance PLC", "023 000 104"),
-    ("Mengly J. Quach Education PLC", "023 000 105"), ("Angkor Logistics Co., Ltd.", "023 000 106"),
-    ("Mekong Textile Group", "023 000 107"), ("Khmer Digital Solutions Co., Ltd.", "023 000 108"),
-    ("Sunrise Hotel & Resort", "023 000 109"), ("Bayon Construction PLC", "023 000 110"),
-    ("Tonle Sap Fisheries Co., Ltd.", "023 000 111"), ("Cambodia Dairy Trading Co., Ltd.", "023 000 112"),
+    ("World Vision International", "023 000 101"),
+    ("Marie Stopes International Cambodia", "023 000 102"),
+    ("Asia-Pacific Development Bank Plc.", "023 000 103"),
+    ("People and Partner Insurance PLC", "023 000 104"),
+    ("Mengly J. Quach Education PLC", "023 000 105"),
+    ("Angkor Logistics Co., Ltd.", "023 000 106"),
+    ("Mekong Textile Group", "023 000 107"),
+    ("Khmer Digital Solutions Co., Ltd.", "023 000 108"),
+    ("Sunrise Hotel & Resort", "023 000 109"),
+    ("Bayon Construction PLC", "023 000 110"),
+    ("Tonle Sap Fisheries Co., Ltd.", "023 000 111"),
+    ("Cambodia Dairy Trading Co., Ltd.", "023 000 112"),
 ]
 POLICY_TYPES = [
     ("CHC", "Healthcare", "Health", "Inpatient and outpatient medical expenses."),
@@ -41,14 +48,63 @@ def valid_policy_no(no, ptype=None):
     return bool(m) and (ptype is None or m.group(1) == ptype)
 
 
-FIRST_F = ["Srey", "Chantha", "Bopha", "Sophea", "Maly", "Sreymom", "Channary", "Sokunthea", "Vanna", "Kunthea", "Rattana", "Sreyleak"]
-FIRST_M = ["Sokha", "Dara", "Rithy", "Pich", "Kosal", "Vibol", "Narith", "Sovann", "Veasna", "Sambath", "Piseth", "Bunthoeun"]
-LAST = ["Chea", "Sok", "Kim", "Heng", "Lim", "Ly", "Mao", "Ouk", "Pov", "Seng", "Tan", "Yim", "Keo", "Chhun", "Nhem", "Hout"]
-SUM_INSURED = {"Standard Care": 1000000, "Executive Care": 2000000, "Premium Care": 3000000, "Platinum Care": 5000000}      # cents (USD 10,000 ...)
+FIRST_F = [
+    "Srey",
+    "Chantha",
+    "Bopha",
+    "Sophea",
+    "Maly",
+    "Sreymom",
+    "Channary",
+    "Sokunthea",
+    "Vanna",
+    "Kunthea",
+    "Rattana",
+    "Sreyleak",
+]
+FIRST_M = [
+    "Sokha",
+    "Dara",
+    "Rithy",
+    "Pich",
+    "Kosal",
+    "Vibol",
+    "Narith",
+    "Sovann",
+    "Veasna",
+    "Sambath",
+    "Piseth",
+    "Bunthoeun",
+]
+LAST = [
+    "Chea",
+    "Sok",
+    "Kim",
+    "Heng",
+    "Lim",
+    "Ly",
+    "Mao",
+    "Ouk",
+    "Pov",
+    "Seng",
+    "Tan",
+    "Yim",
+    "Keo",
+    "Chhun",
+    "Nhem",
+    "Hout",
+]
+SUM_INSURED = {
+    "Standard Care": 1000000,
+    "Executive Care": 2000000,
+    "Premium Care": 3000000,
+    "Platinum Care": 5000000,
+}  # cents (USD 10,000 ...)
 
 
 class MainDbError(Exception):
     """A rule of the main system refused the request. .code is a translation key suffix."""
+
     def __init__(self, code):
         super().__init__(code)
         self.code = code
@@ -102,7 +158,10 @@ def seed_main(con, n=30, seed=7):
     rnd = random.Random(seed)
     year = datetime.now(TZ).year
     con.executemany("INSERT OR IGNORE INTO policy_types(code,name,category,description) VALUES (?,?,?,?)", POLICY_TYPES)
-    con.executemany("INSERT OR IGNORE INTO policy_plans(name,sort_order) VALUES (?,?)", [(x, i) for i, x in enumerate(PLAN_NAMES, 1)])
+    con.executemany(
+        "INSERT OR IGNORE INTO policy_plans(name,sort_order) VALUES (?,?)",
+        [(x, i) for i, x in enumerate(PLAN_NAMES, 1)],
+    )
     seq = {"policy": 0, "ins": 0}
 
     def birth(lo, hi):
@@ -113,18 +172,28 @@ def seed_main(con, n=30, seed=7):
 
     def new_insured(name, htype, tel):
         seq["ins"] += 1
-        return con.execute("INSERT INTO insureds(insured_no,full_name,holder_type,phone,address) VALUES (?,?,?,?, 'Phnom Penh')",
-                           ("INS-%06d" % (100000 + seq["ins"]), name, htype, tel)).lastrowid
+        return con.execute(
+            "INSERT INTO insureds(insured_no,full_name,holder_type,phone,address) VALUES (?,?,?,?, 'Phnom Penh')",
+            ("INS-%06d" % (100000 + seq["ins"]), name, htype, tel),
+        ).lastrowid
 
     def person(iid, rel, name=None, gender=None, born=None, last=None):
         gender = gender or rnd.choice(["Female", "Male"])
         last = last or rnd.choice(LAST)
         name = name or "%s %s" % (rnd.choice(FIRST_F if gender == "Female" else FIRST_M), last)
         born = born or birth(1960, 2000)
-        return con.execute("INSERT INTO beneficiaries(insured_id,full_name,birth_date,gender,relationship) VALUES (?,?,?,?,?)",
-                           (iid, name, born, gender, rel)).lastrowid, name, gender, born, name.split()[-1]
+        return (
+            con.execute(
+                "INSERT INTO beneficiaries(insured_id,full_name,birth_date,gender,relationship) VALUES (?,?,?,?,?)",
+                (iid, name, born, gender, rel),
+            ).lastrowid,
+            name,
+            gender,
+            born,
+            name.split()[-1],
+        )
 
-    def family(iid, gender, born, last, p_spouse=.55):
+    def family(iid, gender, born, last, p_spouse=0.55):
         out = []
         if rnd.random() < p_spouse:
             sg = "Male" if gender == "Female" else "Female"
@@ -137,42 +206,58 @@ def seed_main(con, n=30, seed=7):
     def new_policy(ptype, insured_id, covered):
         seq["policy"] += 1
         plan = rnd.choices(PLAN_NAMES, weights=[5, 3, 2, 1])[0]
-        renewal = rnd.choice(["C", "CR", "CR1", "CR2", "CR3", "CR5", "CR9", "CR10", "CR12"])         # C = new, CR = renewal, CRn = n-th renewal
+        renewal = rnd.choice(
+            ["C", "CR", "CR1", "CR2", "CR3", "CR5", "CR9", "CR10", "CR12"]
+        )  # C = new, CR = renewal, CRn = n-th renewal
         roll = rnd.random()
         status, start, end = "active", "%d-01-01" % year, "%d-12-31" % year
-        if roll > .96:
+        if roll > 0.96:
             status = rnd.choice(["suspended", "cancelled"])
-        elif roll > .92:
-            start, end = "%d-01-01" % (year - 1), "%d-12-31" % (year - 1)            # last year's policy, not renewed
-        cur = con.execute("""INSERT INTO policies(policy_no,policy_type,insured_id,plan_name,period_start,period_end,sum_insured_cents,status)
-                             VALUES (?,?,?,?,?,?,?,?)""", ("%s/PPI/%s-%d" % (ptype, renewal, 1000 + seq["policy"]), ptype, insured_id, plan, start, end, SUM_INSURED[plan], status))
+        elif roll > 0.92:
+            start, end = "%d-01-01" % (year - 1), "%d-12-31" % (year - 1)  # last year's policy, not renewed
+        cur = con.execute(
+            """INSERT INTO policies(policy_no,policy_type,insured_id,plan_name,period_start,period_end,sum_insured_cents,status)
+                             VALUES (?,?,?,?,?,?,?,?)""",
+            (
+                "%s/PPI/%s-%d" % (ptype, renewal, 1000 + seq["policy"]),
+                ptype,
+                insured_id,
+                plan,
+                start,
+                end,
+                SUM_INSURED[plan],
+                status,
+            ),
+        )
         for bid in covered:
             con.execute("INSERT INTO policy_beneficiaries(policy_id,beneficiary_id) VALUES (?,?)", (cur.lastrowid, bid))
 
     # ---- companies: employees (+ family) are the beneficiaries
-    shared = []                                                                           # names reused by other people
+    shared = []  # names reused by other people
     for ci, (cname, tel) in enumerate(COMPANIES, 1):
         iid = new_insured(cname, "Company", tel)
         emps, everyone = [], []
         for k in range(rnd.randint(6, 11)):
             if shared and k == 0 and ci % 2 == 0:
-                name, gender = rnd.choice(shared)                                         # same name as a person in another company
+                name, gender = rnd.choice(shared)  # same name as a person in another company
                 bid, name, gender, born, last = person(iid, "Employee", name=name, gender=gender)
             else:
                 bid, name, gender, born, last = person(iid, "Employee")
             shared.append((name, gender))
-            emps.append(bid); everyone.append(bid)
-            everyone += family(iid, gender, born, last, .45)
-        if ci % 4 == 0:                                                                   # rare: two different employees with one name in the same company
+            emps.append(bid)
+            everyone.append(bid)
+            everyone += family(iid, gender, born, last, 0.45)
+        if ci % 4 == 0:  # rare: two different employees with one name in the same company
             nm, g = shared[-1]
             bid = person(iid, "Employee", name=nm, gender=g)[0]
-            emps.append(bid); everyone.append(bid)
+            emps.append(bid)
+            everyone.append(bid)
         new_policy("CHC", iid, everyone)
-        if rnd.random() < .6:
+        if rnd.random() < 0.6:
             new_policy("WM", iid, emps)
-        if rnd.random() < .5:
+        if rnd.random() < 0.5:
             new_policy("PA", iid, emps)
-        if rnd.random() < .4:
+        if rnd.random() < 0.4:
             new_policy("IHC", iid, emps[:3])
     # ---- individual customers: they buy for themselves and their family
     prev = None
@@ -180,17 +265,17 @@ def seed_main(con, n=30, seed=7):
         gender = rnd.choice(["Female", "Male"])
         name = "%s %s" % (rnd.choice(FIRST_F if gender == "Female" else FIRST_M), rnd.choice(LAST))
         if prev and i % 6 == 0:
-            name, gender = prev                                                           # same name, different person
+            name, gender = prev  # same name, different person
         prev = (name, gender)
         iid = new_insured(name, "Individual", phone())
         sb, _, _, born, last = person(iid, "Self", name=name, gender=gender)
         fam = family(iid, gender, born, last)
-        if rnd.random() < .08 or i == 3:
+        if rnd.random() < 0.08 or i == 3:
             fam.append(person(iid, "Parent", gender="Male", born=birth(1940, 1958), last=last)[0])
         new_policy("CHC", iid, [sb] + fam)
-        if rnd.random() < .45:
+        if rnd.random() < 0.45:
             new_policy("PA", iid, [sb] + fam[:1])
-        if rnd.random() < .20:
+        if rnd.random() < 0.20:
             new_policy("IHC", iid, [sb] + fam[:1])
     con.commit()
 
@@ -216,7 +301,10 @@ def like(text):
 
 def search_insureds(text, limit=20):
     """Name search only. Searching by policy number would let a clinic discover card numbers one character at a time."""
-    return rows("""SELECT * FROM insureds WHERE full_name LIKE ? ESCAPE '\\' ORDER BY full_name COLLATE NOCASE LIMIT ?""", (like(text), limit))
+    return rows(
+        """SELECT * FROM insureds WHERE full_name LIKE ? ESCAPE '\\' ORDER BY full_name COLLATE NOCASE LIMIT ?""",
+        (like(text), limit),
+    )
 
 
 def get_insured(iid):
@@ -224,41 +312,65 @@ def get_insured(iid):
 
 
 def beneficiaries_of(iid):
-    return rows("""SELECT b.*, (SELECT COUNT(*) FROM policy_beneficiaries pb WHERE pb.beneficiary_id=b.id) n_policies FROM beneficiaries b
-                   WHERE b.insured_id=? ORDER BY CASE b.relationship WHEN 'Self' THEN 0 WHEN 'Employee' THEN 0 WHEN 'Spouse' THEN 1 WHEN 'Child' THEN 2 ELSE 3 END, b.full_name, b.birth_date""", (iid,))
+    return rows(
+        """SELECT b.*, (SELECT COUNT(*) FROM policy_beneficiaries pb WHERE pb.beneficiary_id=b.id) n_policies FROM beneficiaries b
+                   WHERE b.insured_id=? ORDER BY CASE b.relationship WHEN 'Self' THEN 0 WHEN 'Employee' THEN 0 WHEN 'Spouse' THEN 1 WHEN 'Child' THEN 2 ELSE 3 END, b.full_name, b.birth_date""",
+        (iid,),
+    )
 
 
 def get_beneficiary(bid):
-    return rows("""SELECT b.*, i.full_name AS insured_name, i.holder_type FROM beneficiaries b JOIN insureds i ON i.id=b.insured_id WHERE b.id=?""", (bid,), one=True)
+    return rows(
+        """SELECT b.*, i.full_name AS insured_name, i.holder_type FROM beneficiaries b JOIN insureds i ON i.id=b.insured_id WHERE b.id=?""",
+        (bid,),
+        one=True,
+    )
 
 
 def search_coverage(insured_q, beneficiary_q, limit=100):
     """Tracking search: by insured (policy holder) name, by beneficiary (patient) name, or both. One row per matching beneficiary + policy."""
     where, args = [], []
     if insured_q:
-        where.append("i.full_name LIKE ? ESCAPE '\\'"); args.append(like(insured_q))
+        where.append("i.full_name LIKE ? ESCAPE '\\'")
+        args.append(like(insured_q))
     if beneficiary_q:
-        where.append("b.full_name LIKE ? ESCAPE '\\'"); args.append(like(beneficiary_q))
+        where.append("b.full_name LIKE ? ESCAPE '\\'")
+        args.append(like(beneficiary_q))
     if not where:
         return []
-    return rows("""SELECT i.id AS insured_id, i.full_name AS insured_name, i.holder_type, b.id AS beneficiary_id, b.full_name AS beneficiary_name,
+    return rows(
+        """SELECT i.id AS insured_id, i.full_name AS insured_name, i.holder_type, b.id AS beneficiary_id, b.full_name AS beneficiary_name,
                           b.birth_date, b.gender, b.relationship, p.id AS policy_id, p.policy_no, p.plan_name, p.period_start, p.period_end, p.status, t.name AS type_name
                    FROM beneficiaries b JOIN insureds i ON i.id=b.insured_id
                    JOIN policy_beneficiaries pb ON pb.beneficiary_id=b.id JOIN policies p ON p.id=pb.policy_id JOIN policy_types t ON t.code=p.policy_type
-                   WHERE """ + " AND ".join(where) + """ ORDER BY i.full_name COLLATE NOCASE, b.full_name COLLATE NOCASE, b.birth_date, t.code, p.period_start DESC LIMIT ?""", (*args, limit))
+                   WHERE """
+        + " AND ".join(where)
+        + """ ORDER BY i.full_name COLLATE NOCASE, b.full_name COLLATE NOCASE, b.birth_date, t.code, p.period_start DESC LIMIT ?""",
+        (*args, limit),
+    )
 
 
 def policies_of_beneficiary(bid):
-    return rows("""SELECT p.*, t.name AS type_name, t.category FROM policies p JOIN policy_types t ON t.code=p.policy_type
-                   JOIN policy_beneficiaries pb ON pb.policy_id=p.id WHERE pb.beneficiary_id=? ORDER BY t.code, p.period_start DESC""", (bid,))
+    return rows(
+        """SELECT p.*, t.name AS type_name, t.category FROM policies p JOIN policy_types t ON t.code=p.policy_type
+                   JOIN policy_beneficiaries pb ON pb.policy_id=p.id WHERE pb.beneficiary_id=? ORDER BY t.code, p.period_start DESC""",
+        (bid,),
+    )
 
 
 def get_policy(pid):
-    return rows("SELECT p.*, t.name AS type_name FROM policies p JOIN policy_types t ON t.code=p.policy_type WHERE p.id=?", (pid,), one=True)
+    return rows(
+        "SELECT p.*, t.name AS type_name FROM policies p JOIN policy_types t ON t.code=p.policy_type WHERE p.id=?",
+        (pid,),
+        one=True,
+    )
 
 
 def covers(pid, bid):
-    return rows("SELECT 1 FROM policy_beneficiaries WHERE policy_id=? AND beneficiary_id=?", (pid, bid), one=True) is not None
+    return (
+        rows("SELECT 1 FROM policy_beneficiaries WHERE policy_id=? AND beneficiary_id=?", (pid, bid), one=True)
+        is not None
+    )
 
 
 def registration_by_notice(notice_no):
@@ -272,24 +384,42 @@ def registration(claim_no):
 # ------------------------------------------------------------------ the only write: register a claim
 def default_path(pccms_db_path):
     import os
+
     return os.environ.get("PCCMS_MAIN_DB") or str(Path(pccms_db_path).with_name("main_insurance.sqlite3"))
 
 
-def register_claim(notice_no, policy_id, beneficiary_id, notification_date, amount_cents, admit_date, clinic_code, clinic_name, diagnosis,
-                   registered_by, when, con=None):
+def register_claim(
+    notice_no,
+    policy_id,
+    beneficiary_id,
+    notification_date,
+    amount_cents,
+    admit_date,
+    clinic_code,
+    clinic_name,
+    diagnosis,
+    registered_by,
+    when,
+    con=None,
+):
     """Register a clinic notice under a policy and return the row (with the new CLM number). Idempotent per notice number,
     so a retry after a half-finished attempt returns the same claim number instead of making a second one."""
     con = con or db()
     if con.in_transaction:
         con.rollback()
-    con.execute("BEGIN IMMEDIATE")                                   # claim numbers are handed out one at a time
+    con.execute("BEGIN IMMEDIATE")  # claim numbers are handed out one at a time
     try:
         old = con.execute("SELECT * FROM claim_register WHERE notice_no=?", (notice_no,)).fetchone()
         if old:
             con.rollback()
             return old
         pol = con.execute("SELECT * FROM policies WHERE id=?", (policy_id,)).fetchone()
-        if pol is None or not con.execute("SELECT 1 FROM policy_beneficiaries WHERE policy_id=? AND beneficiary_id=?", (policy_id, beneficiary_id)).fetchone():
+        if (
+            pol is None
+            or not con.execute(
+                "SELECT 1 FROM policy_beneficiaries WHERE policy_id=? AND beneficiary_id=?", (policy_id, beneficiary_id)
+            ).fetchone()
+        ):
             raise MainDbError("not_covered")
         if pol["status"] != "active":
             raise MainDbError("policy_inactive")
@@ -301,10 +431,24 @@ def register_claim(notice_no, policy_id, beneficiary_id, notification_date, amou
         con.execute("INSERT OR IGNORE INTO claim_sequences(year,last) VALUES (?,0)", (year,))
         con.execute("UPDATE claim_sequences SET last=last+1 WHERE year=?", (year,))
         n = con.execute("SELECT last FROM claim_sequences WHERE year=?", (year,)).fetchone()[0]
-        con.execute("""INSERT INTO claim_register(claim_no,notice_no,policy_id,beneficiary_id,notification_date,amount_cents,clinic_code,clinic_name,
+        con.execute(
+            """INSERT INTO claim_register(claim_no,notice_no,policy_id,beneficiary_id,notification_date,amount_cents,clinic_code,clinic_name,
                        diagnosis,admit_date,status,registered_by,registered_at) VALUES (?,?,?,?,?,?,?,?,?,?, 'registered', ?,?)""",
-                    ("CLM-%d-%06d" % (year, n), notice_no, policy_id, beneficiary_id, notification_date, amount_cents, clinic_code, clinic_name,
-                     diagnosis, admit_date, registered_by, when))
+            (
+                "CLM-%d-%06d" % (year, n),
+                notice_no,
+                policy_id,
+                beneficiary_id,
+                notification_date,
+                amount_cents,
+                clinic_code,
+                clinic_name,
+                diagnosis,
+                admit_date,
+                registered_by,
+                when,
+            ),
+        )
         row = con.execute("SELECT * FROM claim_register WHERE notice_no=?", (notice_no,)).fetchone()
         con.commit()
         return row

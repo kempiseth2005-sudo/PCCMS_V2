@@ -1,4 +1,5 @@
 """Shared infrastructure: DB access, CSRF, authentication decorators, formatting helpers."""
+
 import functools
 import hmac
 import re
@@ -17,15 +18,24 @@ TZ = timezone(timedelta(hours=7))  # Cambodia (ICT)
 # Settle = Finance settled it (cheque / e-payment); BringFromFinance = officer brought it back from Finance (= payment done);
 # Paid = clinic confirmed it received the payment.
 STATUSES = ("Pending", "Send", "Received", "Reject", "BringToAcc", "Settle", "BringFromFinance", "Paid")
-STATUS_LABEL = {"BringToAcc": "Bring To Acc", "BringFromFinance": "Bring from finance"}   # English text for CSV/Excel; screens use the i18n key
+STATUS_LABEL = {
+    "BringToAcc": "Bring To Acc",
+    "BringFromFinance": "Bring from finance",
+}  # English text for CSV/Excel; screens use the i18n key
 PAY_METHODS = ("cheque", "aba", "bank_transfer", "cash")
 CLAIM_TYPES = (
-    "Outpatient", "Inpatient", "Medical Health Check Up", "Vaccination",
-    "Accidental Medical Expense", "Supplemental Accident Expenses",
+    "Outpatient",
+    "Inpatient",
+    "Medical Health Check Up",
+    "Vaccination",
+    "Accidental Medical Expense",
+    "Supplemental Accident Expenses",
 )
 INSURED_COMPANIES = (
-    "World Vision International", "Marie Stopes International Cambodia",
-    "Asia-Pacific Development Bank Plc.", "People and Partner Insurance PLC",
+    "World Vision International",
+    "Marie Stopes International Cambodia",
+    "Asia-Pacific Development Bank Plc.",
+    "People and Partner Insurance PLC",
     "Mengly J. Quach Education PLC",
 )
 ALLOWED_EXT = {"pdf", "png", "jpg", "jpeg", "webp", "docx", "xlsx"}
@@ -97,7 +107,9 @@ def load_user():
         row = q(
             """SELECT u.*, c.clinic_name, c.clinic_code, c.status AS clinic_status
                FROM users u LEFT JOIN clinics c ON c.id = u.clinic_id WHERE u.id=?""",
-            (uid,), one=True)
+            (uid,),
+            one=True,
+        )
         if row and row["is_active"] and (row["clinic_id"] is None or row["clinic_status"] == "active"):
             g.user = row
         else:
@@ -119,7 +131,9 @@ def login_required(role=None):
             if role and g.user["role"] not in ((role,) if isinstance(role, str) else role):
                 abort(403)
             return fn(*a, **kw)
+
         return wrapper
+
     return deco
 
 
@@ -232,7 +246,13 @@ def like(text):
 
 def safe_next(target):
     """Only same-site absolute paths are accepted as a post-login / language-switch target."""
-    if target and target.startswith("/") and not target.startswith("//") and "\\" not in target and not re.search(r"[\x00-\x1f]", target):
+    if (
+        target
+        and target.startswith("/")
+        and not target.startswith("//")
+        and "\\" not in target
+        and not re.search(r"[\x00-\x1f]", target)
+    ):
         return target
     return None
 
@@ -263,6 +283,7 @@ def parse_period(kind, value):
     Raises ValueError for anything that is not a real calendar period."""
     import calendar
     from datetime import date
+
     if kind not in PERIOD_KINDS:
         raise ValueError(kind)
     t = datetime.now(TZ).date()
@@ -274,7 +295,8 @@ def parse_period(kind, value):
         return kind, value, value, value
     if kind == "week":
         if not value:
-            y, w, _ = t.isocalendar(); value = "%d-W%02d" % (y, w)
+            y, w, _ = t.isocalendar()
+            value = "%d-W%02d" % (y, w)
         m = re.fullmatch(r"(\d{4})-W(\d{2})", value)
         if not m:
             raise ValueError(value)

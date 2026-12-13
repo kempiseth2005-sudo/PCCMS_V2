@@ -1,25 +1,68 @@
-<!doctype html>
-<html lang="{{ lang }}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ b.batch_no }}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
-<body style="padding:1rem;background:#eef1f5">
-<div class="no-print" style="max-width:900px;margin:0 auto 1rem"><button class="btn primary" data-print>🖨 {{ t('print') }}</button> <a class="btn" href="{{ back_url }}">{{ t('back') }}</a></div>
-<div class="doc">
-  <div style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start">
-    <div><strong style="font-size:1.1rem">{{ clinic.clinic_name }}</strong><br>{{ clinic.address }}, {{ clinic.city_province }}<br>{{ t('clinic_id') }}: {{ clinic.clinic_code }} · {{ t('license') }}: {{ clinic.license_no }}</div>
-    <div style="text-align:right"><strong>{{ t('batch_no') }}: {{ b.batch_no }}</strong><br>{{ t('date') }}: {{ fdatetime(b.created_at) }}</div>
-  </div>
-  <h2 style="text-align:center;margin:1.2rem 0 .2rem">{{ t('slip_title_doc') if b.batch_type == 'document_submission' else t('slip_title_pay') }}</h2>
-  <p style="text-align:center;margin-top:0">{{ t('slip_to') }}: {{ company_name }} — {{ t('dept') }}</p>
-  <table>
-    <thead><tr><th>#</th><th>{{ t('claim_no') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('claim_code') }}</th><th>{{ t('admit_date') }}</th><th class="num">{{ t('amount') }}</th></tr></thead>
-    <tbody>{% for r in items %}<tr><td>{{ loop.index }}</td><td>{{ r.claim_no }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td>{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.slip_cents) }}</td></tr>{% endfor %}
-    <tr><th colspan="6" style="text-align:right">{{ t('total') }} ({{ b.claim_count }} {{ t('records') }})</th><th class="num">{{ money(b.total_cents) }}</th></tr></tbody></table>
-  {% if b.batch_type == 'payment_settlement' %}<p>{{ t('bank_name') }}: {{ clinic.bank_name }} · {{ clinic.bank_account_name }} · {{ clinic.bank_account_number }}</p>{% endif %}
-  <div class="sigs">
-    <div class="sig"><strong>{{ t('sign_clinic') }}</strong><p>{{ t('name') }}: {{ b.signed_by }}</p><p>{{ t('signature') }}:</p><p>{{ t('date') }}:</p></div>
-    <div class="sig"><strong>{{ t('sign_claims') }}</strong><p>{{ t('name') }}:</p><p>{{ t('signature') }}:</p><p>{{ t('date') }}:</p></div>
-  </div>
-</div>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body></html>
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{ b.batch_no }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body style="padding:1rem;background:#eef1f5">
+    <div class="no-print" style="max-width:900px;margin:0 auto 1rem">
+      <button class="btn primary" data-print>🖨 {{ t("print") }}</button>
+      <a class="btn" href="{{ back_url }}">{{ t("back") }}</a>
+    </div>
+    <div class="doc">
+      <div style="display:flex; justify-content:space-between; gap:1rem; align-items:flex-start">
+        <div>
+          <strong style="font-size:1.1rem">{{ clinic.clinic_name }}</strong>
+          <br>
+          {{ clinic.address }}, {{ clinic.city_province }}
+          <br>
+          {{ t("clinic_id") }}: {{ clinic.clinic_code }} · {{ t("license") }}: {{ clinic.license_no }}
+        </div>
+        <div style="text-align:right">
+          <strong>{{ t("batch_no") }}: {{ b.batch_no }}</strong>
+          <br>
+          {{ t("date") }}: {{ fdatetime(b.created_at) }}
+        </div>
+      </div>
+      <h2 style="text-align:center;margin:1.2rem 0 .2rem">{{ t("slip_title_doc") if b.batch_type == 'document_submission' else t('slip_title_pay') }}</h2>
+      <p style="text-align:center;margin-top:0">{{ t("slip_to") }}: {{ company_name }} — {{ t("dept") }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ t("claim_no") }}</th>
+            <th>{{ t("insured_name") }}</th>
+            <th>{{ t("patient_name") }}</th>
+            <th>{{ t("claim_code") }}</th>
+            <th>{{ t("admit_date") }}</th>
+            <th class="num">{{ t("amount") }}</th>
+          </tr>
+        </thead>
+        <tbody>{% for r in items %}<tr><td>{{ loop.index }}</td><td>{{ r.claim_no }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td>{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.slip_cents) }}</td></tr>{% endfor %}
+          <tr>
+            <th colspan="6" style="text-align:right">{{ t("total") }} ({{ b.claim_count }} {{ t("records") }})</th>
+            <th class="num">{{ money(b.total_cents) }}</th>
+          </tr>
+        </tbody>
+      </table>
+      {% if b.batch_type == "payment_settlement" %}<p>{{ t("bank_name") }}: {{ clinic.bank_name }} · {{ clinic.bank_account_name }} · {{ clinic.bank_account_number }}</p>{% endif %}
+      <div class="sigs">
+        <div class="sig">
+          <strong>{{ t("sign_clinic") }}</strong>
+          <p>{{ t("name") }}: {{ b.signed_by }}</p>
+          <p>{{ t("signature") }}:</p>
+          <p>{{ t("date") }}:</p>
+        </div>
+        <div class="sig">
+          <strong>{{ t("sign_claims") }}</strong>
+          <p>{{ t("name") }}:</p>
+          <p>{{ t("signature") }}:</p>
+          <p>{{ t("date") }}:</p>
+        </div>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

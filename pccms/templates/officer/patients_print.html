@@ -1,19 +1,47 @@
-<!doctype html>
-<html lang="{{ lang }}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ t('patient_info') }}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
-<body style="padding:1rem">
-<div class="no-print" style="margin-bottom:1rem"><button class="btn primary" data-print>🖨 {{ t('print') }}</button> <button type="button" class="btn" data-back>{{ t('back') }}</button></div>
-<div class="doc" style="max-width:1150px">
-  <h2 style="margin-bottom:.2rem">{{ t('patient_info') }} — {{ company_name }}</h2>
-  <div style="margin-bottom:.8rem">{{ fdatetime(printed) }} · {{ g.user.username }} · {{ rows|length }} {{ t('records') }}
-    {% for k in ('clinic','status','type','from','to','s') %}{% if args.get(k) %} · {{ k }}={{ args.get(k) }}{% endif %}{% endfor %}</div>
-  {% if truncated %}<div class="warn no-print">{{ t('print_truncated', n=limit) }}</div>{% endif %}
-  <div style="overflow-x:auto"><table style="font-size:.82rem;border-collapse:collapse;width:100%">
-    <thead><tr><th>#</th><th>{{ t('claim_no') }}</th><th>{{ t('clinic') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('claim_code') }}</th><th>{{ t('admit_date') }}</th><th>{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
-    <tbody>{% for r in rows %}<tr><td>{{ loop.index }}</td><td>{{ r.claim_no }}</td><td>{{ r.clinic_name }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td>{{ fdate(r.admit_date) }}</td><td style="text-align:right">{{ money(r.amount_cents) }}</td><td>{{ t(r.status) }}</td></tr>{% endfor %}
-    <tr><th colspan="7" style="text-align:right">{{ t('total') }}</th><th style="text-align:right">{{ money(total) }}</th><th></th></tr></tbody>
-  </table></div>
-</div>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body></html>
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{ t("patient_info") }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body style="padding:1rem">
+    <div class="no-print" style="margin-bottom:1rem">
+      <button class="btn primary" data-print>🖨 {{ t("print") }}</button>
+      <button type="button" class="btn" data-back>{{ t("back") }}</button>
+    </div>
+    <div class="doc" style="max-width:1150px">
+      <h2 style="margin-bottom:.2rem">{{ t("patient_info") }} — {{ company_name }}</h2>
+      <div style="margin-bottom:.8rem">
+        {{ fdatetime(printed) }} · {{ g.user.username }} · {{ rows|length }} {{ t("records") }}
+      {% for k in ('clinic','status','type','from','to','s') %}{% if args.get(k) %} · {{ k }}={{ args.get(k) }}{% endif %}{% endfor %}</div>
+      {% if truncated %}<div class="warn no-print">{{ t('print_truncated', n=limit) }}</div>{% endif %}
+      <div style="overflow-x:auto">
+        <table style="font-size:.82rem;border-collapse:collapse;width:100%">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{{ t("claim_no") }}</th>
+              <th>{{ t("clinic") }}</th>
+              <th>{{ t("insured_name") }}</th>
+              <th>{{ t("patient_name") }}</th>
+              <th>{{ t("claim_code") }}</th>
+              <th>{{ t("admit_date") }}</th>
+              <th>{{ t("amount") }}</th>
+              <th>{{ t("status") }}</th>
+            </tr>
+          </thead>
+          <tbody>{% for r in rows %}<tr><td>{{ loop.index }}</td><td>{{ r.claim_no }}</td><td>{{ r.clinic_name }}</td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td>{{ fdate(r.admit_date) }}</td><td style="text-align:right">{{ money(r.amount_cents) }}</td><td>{{ t(r.status) }}</td></tr>{% endfor %}
+            <tr>
+              <th colspan="7" style="text-align:right">{{ t("total") }}</th>
+              <th style="text-align:right">{{ money(total) }}</th>
+              <th></th>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

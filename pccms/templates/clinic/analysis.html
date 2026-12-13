@@ -1,56 +1,129 @@
 {% extends "base.html" %}
 {% from "_macros.html" import metric, chart, pill with context %}
-{% block title %}{{ t('nav_analysis') }}<h2 style="margin-top:1rem">{{ t('report_records') }}</h2>
+{% block title %}{{ t("nav_analysis") }}<h2 style="margin-top:1rem">{{ t("report_records") }}</h2>
 {% if truncated %}<div class="warn no-print">{{ t('print_truncated', n=limit) }}</div>{% endif %}
-<div class="tablewrap"><table>
-  <thead><tr><th>{{ t('claim_no') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('claim_code') }}</th><th>{{ t('admit_date') }}</th><th class="num">{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
-  {% else %}<tr><td colspan="7" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="tablewrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t("claim_no") }}</th>
+        <th>{{ t("insured_name") }}</th>
+        <th>{{ t("patient_name") }}</th>
+        <th>{{ t("claim_code") }}</th>
+        <th>{{ t("admit_date") }}</th>
+        <th class="num">{{ t("amount") }}</th>
+        <th>{{ t("status") }}</th>
+      </tr>
+    </thead>
+    <tbody>{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">{{ t("none") }}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}
 {% block content %}
-{% set qs = request.query_string.decode() %}
-{% set input_type = {'day':'date','week':'week','month':'month','year':'number'}.get(scope.kind, 'number') %}
-<div class="pagehead"><div><h1>{{ t('nav_analysis') }}</h1><div class="muted">{{ t('analysis_hint') }}</div></div>
-  <div class="no-print"><a class="btn primary" href="{{ url_for('clinic.analysis_xlsx') }}?{{ qs }}">⬇ {{ t('download_excel') }}</a> <button type="button" class="btn" data-print>🖨 {{ t('print') }}</button></div></div>
-<form class="filters no-print" method="get" id="period-form">
-  <div><label>{{ t('report_period') }}</label><select name="period" id="period-kind">{% for k in ('all','day','week','month','year') %}<option value="{{ k }}" {{ 'selected' if scope.kind == k }}>{{ t('period_' ~ k) }}</option>{% endfor %}</select></div>
-  {% if scope.kind != 'all' %}<div><label>{{ t('report_value') }}</label><input id="period-value" name="value" type="{{ input_type }}" value="{{ scope.value }}" {% if scope.kind == 'year' %}min="1900" max="2999"{% endif %}></div>{% endif %}
-  <div><label>{{ t('report_basis') }}</label><select name="basis"><option value="admit" {{ 'selected' if scope.basis == 'admit' }}>{{ t('admit_date') }}</option><option value="created" {{ 'selected' if scope.basis == 'created' }}>{{ t('basis_created') }}</option></select></div>
-  <div><label>{{ t('claim_code') }}</label><select name="type"><option value="">{{ t('all') }}</option>{% for c in CLAIM_TYPES %}<option {{ 'selected' if scope.type == c }}>{{ c }}</option>{% endfor %}</select></div>
-  <div class="grow"><label>{{ t('search') }}</label><input name="s" value="{{ scope.text }}" placeholder="{{ t('search_patient') }}"></div>
-  <div class="fullrow"><label>{{ t('report_status') }}</label><div class="checks">{% for st in STATUSES %}<label class="check"><input type="checkbox" name="status" value="{{ st }}" {{ 'checked' if st in scope.statuses }}> {{ t(st) }}</label>{% endfor %}</div></div>
-  <button class="btn primary">{{ t('filter') }}</button><a class="btn" href="{{ url_for('clinic.analysis') }}">{{ t('reset') }}</a>
-</form>
-<div class="doc-head"><span class="muted">{{ t('report_period') }}: {{ t('period_' ~ scope.kind) }}{% if scope.kind != 'all' %} {{ scope.value }} ({{ fdate(scope.start) }} – {{ fdate(scope.end) }}){% endif %} · {{ d.total_count }} {{ t('records') }} · {{ money(d.total_cents) }}</span></div>
-<h2>{{ t('statistics') }}</h2>
-<div class="tablewrap" style="margin-bottom:1rem"><table>
-  <thead><tr><th>{{ t('status') }}</th><th class="num">{{ t('records') }}</th><th class="num">{{ t('amount') }}</th><th class="num">%</th></tr></thead>
-  <tbody>{% for st in STATUSES %}<tr><td>{{ pill(st) }}</td><td class="num">{{ d.status[st].count }}</td><td class="num">{{ money(d.status[st].cents) }}</td><td class="num">{{ ((100 * d.status[st].cents / d.total_cents) | round(1)) if d.total_cents else 0 }}</td></tr>{% endfor %}
-  <tr><td><strong>{{ t('total') }}</strong></td><td class="num"><strong>{{ d.total_count }}</strong></td><td class="num"><strong>{{ money(d.total_cents) }}</strong></td><td class="num">{{ 100 if d.total_cents else 0 }}</td></tr></tbody></table></div>
-<div class="grid g4" style="margin-bottom:1rem">
-  {{ metric('', t('total_claims'), d.total_count, money(d.total_cents)) }}
-  {% for st in ('Pending', 'Send', 'Received') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
-</div>
-<div class="grid g4" style="margin-bottom:1rem">
-  {% for st in ('Reject', 'BringToAcc', 'Settle', 'BringFromFinance') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
-</div>
-<div class="grid g4" style="margin-bottom:1rem">
-  {{ metric('paid', t('Paid'), money(d.status['Paid'].cents), d.status['Paid'].count ~ ' ' ~ t('records')) }}
-  {{ metric('', t('avg_claim'), money(d.avg_cents)) }}
-  {{ metric('', t('avg_settle'), (d.avg_settle_days ~ ' ' ~ t('days')) if d.avg_settle_days is not none else '—') }}
-  {{ metric('', t('aging'), d.aging, t('overdue_hint')) }}
-</div>
-<div class="grid g2" style="margin-bottom:1rem">
-  <div class="card"><h2>{{ t('monthly_amount') }}</h2>{{ chart('grouped', d.monthly, t('monthly_amount')) }}</div>
-  <div class="card"><h2>{{ t('by_claim_code') }}</h2>{{ chart('donut', d.by_type, t('by_claim_code')) }}</div>
-  <div class="card"><h2>{{ t('by_insured') }}</h2>{{ chart('hbars', d.by_insured, t('by_insured')) }}</div>
-  <div class="card"><h2>{{ t('top_diagnosis') }}</h2>{{ chart('hbars', d.by_diagnosis, t('top_diagnosis')) }}</div>
-  <div class="card"><h2>{{ t('by_gender') }}</h2>{{ chart('donut', d.by_gender, t('by_gender')) }}</div>
-</div>
-<h2 style="margin-top:1rem">{{ t('report_records') }}</h2>
-{% if truncated %}<div class="warn no-print">{{ t('print_truncated', n=limit) }}</div>{% endif %}
-<div class="tablewrap"><table>
-  <thead><tr><th>{{ t('claim_no') }}</th><th>{{ t('insured_name') }}</th><th>{{ t('patient_name') }}</th><th>{{ t('claim_code') }}</th><th>{{ t('admit_date') }}</th><th class="num">{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
-  {% else %}<tr><td colspan="7" class="empty">{{ t('none') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% set qs = request.query_string.decode() %}
+  {% set input_type = {'day':'date','week':'week','month':'month','year':'number'}.get(scope.kind, 'number') %}
+  <div class="pagehead">
+    <div>
+      <h1>{{ t("nav_analysis") }}</h1>
+      <div class="muted">{{ t("analysis_hint") }}</div>
+    </div>
+    <div class="no-print">
+      <a class="btn primary" href="{{ url_for('clinic.analysis_xlsx') }}?{{ qs }}">⬇ {{ t("download_excel") }}</a>
+      <button type="button" class="btn" data-print>🖨 {{ t("print") }}</button>
+    </div>
+  </div>
+  <form class="filters no-print" method="get" id="period-form">
+    <div><label>{{ t("report_period") }}</label><select name="period" id="period-kind">{% for k in ('all','day','week','month','year') %}<option value="{{ k }}" {{ 'selected' if scope.kind == k }}>{{ t('period_' ~ k) }}</option>{% endfor %}</select></div>
+    {% if scope.kind != "all" %}<div><label>{{ t("report_value") }}</label><input id="period-value"
+                                                                                  name="value"
+                                                                                  type="{{ input_type }}"
+                                                                                  value="{{ scope.value }}"
+                                                                                  {% if scope.kind == 'year' %}min="1900" max="2999"{% endif %}></div>{% endif %}
+    <div>
+      <label>{{ t("report_basis") }}</label><select name="basis">
+        <option value="admit" {{ 'selected' if scope.basis == 'admit' }}>{{ t("admit_date") }}</option>
+        <option value="created" {{ 'selected' if scope.basis == 'created' }}>{{ t("basis_created") }}</option>
+      </select>
+    </div>
+    <div><label>{{ t("claim_code") }}</label><select name="type"><option value="">{{ t("all") }}</option>{% for c in CLAIM_TYPES %}<option {{ 'selected' if scope.type == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="grow">
+      <label>{{ t("search") }}</label><input name="s" value="{{ scope.text }}" placeholder="{{ t('search_patient') }}">
+    </div>
+    <div class="fullrow"><label>{{ t("report_status") }}</label><div class="checks">{% for st in STATUSES %}<label class="check"><input type="checkbox" name="status" value="{{ st }}" {{ 'checked' if st in scope.statuses }}> {{ t(st) }}</label>{% endfor %}</div></div>
+    <button class="btn primary">{{ t("filter") }}</button><a class="btn"
+                                                             href="{{ url_for('clinic.analysis') }}">{{ t("reset") }}</a>
+  </form>
+  <div class="doc-head"><span class="muted">{{ t("report_period") }}: {{ t('period_' ~ scope.kind) }}{% if scope.kind != "all" %} {{ scope.value }} ({{ fdate(scope.start) }} – {{ fdate(scope.end) }}){% endif %} · {{ d.total_count }} {{ t("records") }} · {{ money(d.total_cents) }}</span></div>
+  <h2>{{ t("statistics") }}</h2>
+  <div class="tablewrap" style="margin-bottom:1rem">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t("status") }}</th>
+          <th class="num">{{ t("records") }}</th>
+          <th class="num">{{ t("amount") }}</th>
+          <th class="num">%</th>
+        </tr>
+      </thead>
+      <tbody>{% for st in STATUSES %}<tr><td>{{ pill(st) }}</td><td class="num">{{ d.status[st].count }}</td><td class="num">{{ money(d.status[st].cents) }}</td><td class="num">{{ ((100 * d.status[st].cents / d.total_cents) | round(1)) if d.total_cents else 0 }}</td></tr>{% endfor %}
+        <tr>
+          <td><strong>{{ t("total") }}</strong></td>
+          <td class="num"><strong>{{ d.total_count }}</strong></td>
+          <td class="num"><strong>{{ money(d.total_cents) }}</strong></td>
+          <td class="num">{{ 100 if d.total_cents else 0 }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid g4" style="margin-bottom:1rem">
+    {{ metric('', t('total_claims'), d.total_count, money(d.total_cents)) }}
+    {% for st in ('Pending', 'Send', 'Received') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
+  </div>
+  <div class="grid g4" style="margin-bottom:1rem">
+    {% for st in ('Reject', 'BringToAcc', 'Settle', 'BringFromFinance') %}{{ metric(st|lower, t(st), money(d.status[st].cents), d.status[st].count ~ ' ' ~ t('records')) }}{% endfor %}
+  </div>
+  <div class="grid g4" style="margin-bottom:1rem">
+    {{ metric('paid', t('Paid'), money(d.status['Paid'].cents), d.status['Paid'].count ~ ' ' ~ t('records')) }}
+    {{ metric('', t('avg_claim'), money(d.avg_cents)) }}
+    {{ metric('', t('avg_settle'), (d.avg_settle_days ~ ' ' ~ t('days')) if d.avg_settle_days is not none else '—') }}
+    {{ metric('', t('aging'), d.aging, t('overdue_hint')) }}
+  </div>
+  <div class="grid g2" style="margin-bottom:1rem">
+    <div class="card">
+      <h2>{{ t("monthly_amount") }}</h2>
+      {{ chart('grouped', d.monthly, t('monthly_amount')) }}
+    </div>
+    <div class="card">
+      <h2>{{ t("by_claim_code") }}</h2>
+      {{ chart('donut', d.by_type, t('by_claim_code')) }}
+    </div>
+    <div class="card">
+      <h2>{{ t("by_insured") }}</h2>
+      {{ chart('hbars', d.by_insured, t('by_insured')) }}
+    </div>
+    <div class="card">
+      <h2>{{ t("top_diagnosis") }}</h2>
+      {{ chart('hbars', d.by_diagnosis, t('top_diagnosis')) }}
+    </div>
+    <div class="card">
+      <h2>{{ t("by_gender") }}</h2>
+      {{ chart('donut', d.by_gender, t('by_gender')) }}
+    </div>
+  </div>
+  <h2 style="margin-top:1rem">{{ t("report_records") }}</h2>
+  {% if truncated %}<div class="warn no-print">{{ t('print_truncated', n=limit) }}</div>{% endif %}
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t("claim_no") }}</th>
+          <th>{{ t("insured_name") }}</th>
+          <th>{{ t("patient_name") }}</th>
+          <th>{{ t("claim_code") }}</th>
+          <th>{{ t("admit_date") }}</th>
+          <th class="num">{{ t("amount") }}</th>
+          <th>{{ t("status") }}</th>
+        </tr>
+      </thead>
+      <tbody>{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('common.claim_detail', claim_id=r.id) }}">{{ r.claim_no }}</a></td><td>{{ r.insured_name }}</td><td>{{ r.patient_name }}</td><td>{{ r.claim_type }}</td><td class="nowrap">{{ fdate(r.admit_date) }}</td><td class="num">{{ money(r.amount_cents) }}</td><td>{{ pill(r.status) }}</td></tr>
+      {% else %}<tr><td colspan="7" class="empty">{{ t("none") }}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}
